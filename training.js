@@ -1,8 +1,9 @@
 /* ==========================================================================
    숨결 — training.js
-   마이크로 숨소리의 '세기'를 가늠해 하는 호흡 훈련 2종
+   마이크로 숨소리의 '세기'를 가늠해 하는 호흡 훈련 2종 + 박자 따라 하기 1종
      · 공 띄우기       (입술을 좁혀 '슈웁—' 세게 당겨 마시기: 세기에 따라 공 1·2·3개)
      · 일정하게 마시기 (입술을 좁혀 '스—' 소리 나게 마시기: 초록 칸에 공을 두는 동안 폐가 차오름)
+     · 3번 나눠 마시고 내쉬기 (마이크 없음. 코로 3번 나눠 0→100%, 멈춤, 입으로 3번 나눠 100→0%)
    흐름: 방법 안내(그림 3줄) → 마이크 맞추기 → 연습 1회 → 본 훈련 5회
    - 소리는 기기 안에서만 분석. 녹음/저장/전송 없음.
    - 실제 호흡량(mL)이 아니라, 숨소리 크기로 본 '상대적 세기'.
@@ -23,7 +24,10 @@
   const GAMES = {
     balls: { title: '공 띄우기', thresholds: [0.25, 0.5, 0.8], labels: ['약', '중', '강'], holdGoal: 2 },
     steady: { title: '일정하게 마시기', zone: [0.38, 0.62], fillGoal: 4 },
+    // 마이크 없이 박자에 맞춰 따라 하는 훈련. step=한 번에 걸리는 시간(움직임 move + 잠깐 쉼), 단위 초
+    split: { title: '3번 나눠 마시고 내쉬기', step: 1.3, move: 0.6, hold: 3, rest: 2.5 },
   };
+  const isPaced = () => G.game === 'split';
 
   /* ---------- 방법 안내 (그림 + 한 줄) ---------- */
   const PHONE = '<div class="g-art g-phone"><i class="face"></i><i class="gap"></i><i class="phone"></i></div>';
@@ -38,6 +42,41 @@
       { art: '<div class="g-art g-zone"><u></u><i></i></div>', text: '<em>스—</em>입술을 좁혀 소리 나게 마셔서 공을 <b>초록 칸</b>에' },
       { art: '<div class="g-art g-lungs"><span class="lobe l"><i></i></span><span class="lobe r"><i></i></span></div>', text: '칸 안에 있는 동안 <b>폐가 차요</b>. 가득 채우면 ⭐' },
     ],
+    split: [
+      { art: '<div class="g-art g-thirds"><i>1</i><i>2</i><i>3</i></div>', text: '<em>코로</em><b>3번 나눠</b> 가득 마시기' },
+      { art: '<div class="g-art g-hold"><b>3초</b></div>', text: '가득 찬 채로 <b>멈춤</b>' },
+      { art: '<div class="g-art g-thirds down"><i>1</i><i>2</i><i>3</i></div>', text: '<em>입으로</em><b>3번 나눠</b> 끝까지 내쉬기' },
+    ],
+  };
+
+  /* ---------- 박자 신호음 (나눠 마시기용) ---------- */
+  const Tick = (() => {
+    let ctx = null;
+    return {
+      init() {
+        try {
+          if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; ctx = new AC(); }
+          if (ctx.state === 'suspended') ctx.resume();
+        } catch (e) { ctx = null; }
+      },
+      play(freq, len = 0.16) {
+        const st = window.__sumgyeol && window.__sumgyeol.store.settings;
+        if (!ctx || (st && st.sound === false)) return;
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+        o.type = 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.22, t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+        o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + len + 0.02);
+      },
+    };
+  })();
+  let wake = null;
+  const keepAwake = (on) => {
+    try {
+      if (on && navigator.wakeLock) navigator.wakeLock.request('screen').then((w) => { wake = w; }).catch(() => {});
+      else if (!on && wake) { wake.release().catch(() => {}); wake = null; }
+    } catch (e) { /* noop */ }
   };
 
   /* ---------- 마이크 입력 ---------- */
@@ -78,7 +117,7 @@
     menu: $('#trainMenu'), game: $('#trainGame'), area: $('#tubeArea'), title: $('#gameTitle'),
     msg: $('#gameMsg'), sub: $('#gameSub'), dots: $('#repDots'), start: $('#gameStart'),
     demo: $('#demoToggle'), meter: $('#meterFill'), pill: $('#micPill'), pillText: $('#micPillText'),
-    back: $('#gameBack'), bestBalls: $('#bestBalls'), bestSteady: $('#bestSteady'),
+    back: $('#gameBack'), bestBalls: $('#bestBalls'), bestSteady: $('#bestSteady'), bestSplit: $('#bestSplit'),
     guide: $('#gameGuide'), play: $('#gamePlay'), help: $('#gameHelp'),
   };
 
@@ -89,7 +128,7 @@
     n: 0, demoN: 0, pressed: false,
     pos: [0, 0, 0], ballPos: 0, fill: 0,
     reps: [], rep: null, lowT: 0, highT: 0, cool: 0,
-    practice: false, afterCool: null,
+    practice: false, afterCool: null, pkey: '',
     raf: 0, last: 0,
   };
 
@@ -97,12 +136,22 @@
     const b = rec.balls, s = rec.steady;
     el.bestBalls.textContent = b ? `최고 ⭐ ${b.bestStars}/${REPS} · ${b.bestHold.toFixed(1)}초` : '';
     el.bestSteady.textContent = s ? `최고 ⭐ ${s.bestStars}/${REPS} · 안정도 ${s.bestPct}%` : '';
+    el.bestSplit.textContent = rec.split ? `${rec.split.plays}번 완료` : '';
   }
 
   function buildTubes() {
     el.area.innerHTML = '';
     el.area.classList.toggle('steady', G.game === 'steady');
-    if (G.game === 'balls') {
+    el.area.classList.toggle('split', G.game === 'split');
+    if (G.game === 'split') {
+      const cuts = '<span class="cut" style="bottom:33.3%"></span><span class="cut" style="bottom:66.6%"></span>';
+      const l = document.createElement('div'); l.className = 'lungs';
+      l.innerHTML = `<span class="trachea"></span><span class="lobe l"><i></i>${cuts}</span><span class="lobe r"><i></i>${cuts}</span><b class="lung-pct">0%</b>`;
+      el.area.appendChild(l);
+      const t = document.createElement('div'); t.className = 'thirds';
+      t.innerHTML = '<i>1</i><i>2</i><i>3</i>';
+      el.area.appendChild(t);
+    } else if (G.game === 'balls') {
       GAMES.balls.labels.forEach((lb) => {
         const c = document.createElement('div'); c.className = 'chamber';
         c.innerHTML = `<span class="tag">${lb}</span><span class="ball"></span>`;
@@ -131,7 +180,7 @@
   function renderDots() {
     const d = el.dots.children;
     for (let i = 0; i < REPS; i++) {
-      d[i].className = G.reps[i] ? (G.reps[i].star ? 'star' : 'done') : (i === G.reps.length && G.state === 'play' ? 'cur' : '');
+      d[i].className = G.reps[i] ? (G.reps[i].star ? 'star' : 'done') : (i === G.reps.length && (G.state === 'play' || G.state === 'paced') ? 'cur' : '');
     }
   }
 
@@ -141,7 +190,7 @@
     if (on) {
       el.guide.innerHTML = GUIDES[G.game].map((s, i) =>
         `<div class="g-row"><span class="g-num">${i + 1}</span>${s.art}<p>${s.text}</p></div>`).join('');
-      el.start.textContent = '연습 1회 해보기'; el.start.disabled = false; el.demo.hidden = false;
+      el.start.textContent = isPaced() ? '시작' : '연습 1회 해보기'; el.start.disabled = false; el.demo.hidden = false;
     }
   }
   const guideOpen = () => !el.guide.hidden;
@@ -150,21 +199,72 @@
   /* ---------- 흐름 ---------- */
   function idleScreen() {
     showGuide(false);
-    setMsg(G.game === 'balls' ? '슈웁— 세게 당기기' : '스— 초록 칸에 맞추기', `${REPS}회`);
+    setMsg(isPaced() ? '코로 3번 · 멈춤 · 입으로 3번' : G.game === 'balls' ? '슈웁— 세게 당기기' : '스— 초록 칸에 맞추기', `${REPS}회`);
     el.start.textContent = '시작'; el.start.disabled = false; el.demo.hidden = false;
+  }
+
+  /* ---------- 3번 나눠 마시고 내쉬기 (박자 따라 하기, 마이크 없음) ---------- */
+  function pacedAt(t) {
+    const g = GAMES.split, tin = 3 * g.step;
+    const part = (x) => {
+      const k = Math.min(2, Math.floor(x / g.step));
+      const u = clamp((x - k * g.step) / g.move, 0, 1);
+      return { k, v: (k + u * u * (3 - 2 * u)) / 3 };
+    };
+    if (t < tin) { const p = part(t); return { ph: 'in', k: p.k, fill: p.v }; }
+    t -= tin;
+    if (t < g.hold) return { ph: 'hold', k: 0, fill: 1, left: g.hold - t };
+    t -= g.hold;
+    if (t < tin) { const p = part(t); return { ph: 'out', k: p.k, fill: 1 - p.v }; }
+    return { ph: 'rest', k: 0, fill: 0 };
+  }
+  function startPaced() {
+    showGuide(false);
+    G.state = 'paced'; G.t = -3; G.reps = []; G.fill = 0; G.pkey = '';
+    el.start.textContent = '그만하기'; el.start.disabled = false;
+    Tick.init(); keepAwake(true); renderDots();
+  }
+  function stopPaced() { keepAwake(false); G.fill = 0; G.pkey = ''; }
+  function updatePaced() {
+    const g = GAMES.split, L = 6 * g.step + g.hold + g.rest;
+    if (G.t < 0) { setMsg('준비', `${Math.ceil(-G.t)}`); return; }
+    if (G.t >= L) {
+      G.reps.push({ star: false }); G.t -= L; G.pkey = ''; renderDots();
+      if (G.reps.length >= REPS) {
+        G.state = 'result'; stopPaced();
+        rec.split = { plays: ((rec.split && rec.split.plays) || 0) + 1 }; persist();
+        if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
+        setMsg(`${REPS}회 완료`, '');
+        el.start.textContent = '다시 하기'; el.start.disabled = false;
+        return;
+      }
+    }
+    const p = pacedAt(G.t), key = p.ph + p.k;
+    if (key !== G.pkey) {
+      G.pkey = key;
+      if (p.ph === 'in') { Tick.play(520 + p.k * 130); if (navigator.vibrate) navigator.vibrate(25); }
+      else if (p.ph === 'out') { Tick.play(520 - p.k * 90); if (navigator.vibrate) navigator.vibrate(25); }
+      else if (p.ph === 'hold') Tick.play(880, 0.3);
+    }
+    G.fill = p.fill;
+    if (p.ph === 'in') setMsg('코로 마시기', `${p.k + 1} / 3`);
+    else if (p.ph === 'hold') setMsg('멈춤', `${Math.ceil(p.left)}`);
+    else if (p.ph === 'out') setMsg('입으로 내쉬기', `${p.k + 1} / 3`);
+    else setMsg('숨 고르기', `${G.reps.length + 1} / ${REPS}`);
   }
 
   function openGame(game) {
     G.game = game; G.demo = false; G.state = 'idle'; G.reps = []; G.rep = null; G.calibrated = false; G.practice = false; G.fill = 0;
     el.menu.hidden = true; el.game.hidden = false;
     el.title.textContent = GAMES[game].title;
+    el.game.classList.toggle('no-mic', game === 'split');
     buildTubes(); renderDots(); setPill('off');
     if (rec.seen && rec.seen[game]) idleScreen(); else showGuide(true);
     G.last = performance.now(); cancelAnimationFrame(G.raf); G.raf = requestAnimationFrame(frame);
   }
 
   function closeGame() {
-    cancelAnimationFrame(G.raf); Mic.stop();
+    cancelAnimationFrame(G.raf); Mic.stop(); stopPaced();
     G.state = 'idle'; G.pressed = false; G.demoN = 0;
     el.game.hidden = true; el.menu.hidden = false; renderBest(); setPill('off');
   }
@@ -318,11 +418,17 @@
         G.cool -= dt;
         if (G.cool <= 0) { const f = G.afterCool; G.afterCool = null; if (f) f(); }
       } else updateRep(dt);
-    }
+    } else if (G.state === 'paced') updatePaced();
 
     // 3) 그리기
     const g = GAMES[G.game];
-    if (G.game === 'balls') {
+    if (G.game === 'split') {
+      const lungs = el.area.querySelector('.lungs');
+      lungs.style.setProperty('--fill', G.fill.toFixed(3));
+      lungs.classList.toggle('full', G.fill > 0.985);
+      lungs.querySelector('.lung-pct').textContent = `${Math.round(G.fill * 100)}%`;
+      el.area.querySelectorAll('.thirds i').forEach((c, i) => c.classList.toggle('on', G.fill >= (i + 1) / 3 - 0.02));
+    } else if (G.game === 'balls') {
       const balls = el.area.querySelectorAll('.ball');
       balls.forEach((b, i) => {
         const target = G.state === 'calib-quiet' || G.state === 'calib-peak' ? 0 : (G.n > g.thresholds[i] ? 1 : 0);
@@ -355,11 +461,12 @@
     if (guideOpen()) idleScreen(); else showGuide(true);
   });
   el.start.addEventListener('click', () => {
-    if (G.state === 'play' || G.state === 'practice') {
-      Mic.stop(); G.state = 'idle'; G.demo = false; G.pressed = false; setPill('off'); G.reps = []; G.rep = null; renderDots();
+    if (G.state === 'play' || G.state === 'practice' || G.state === 'paced') {
+      Mic.stop(); stopPaced(); G.state = 'idle'; G.demo = false; G.pressed = false; setPill('off'); G.reps = []; G.rep = null; renderDots();
       idleScreen(); setMsg('멈췄어요', '');
       return;
     }
+    if (isPaced()) { markSeen(); startPaced(); return; }
     const practice = guideOpen();
     if (practice) markSeen();
     begin(false, practice);

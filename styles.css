@@ -435,3 +435,21 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 /* ---- 앱 안 마크를 앱 아이콘(통 3개 + 공 3개)과 통일 (v2.8) ---- */
 .brand-mark { width: 24px; height: 24px; border-radius: 0; background: url(icons/mark.png) center / contain no-repeat; box-shadow: none; }
 .summary-orb { width: 84px; height: 84px; border-radius: 0; background: url(icons/mark.png) center / contain no-repeat; box-shadow: none; }
+/* ---- 3번 나눠 마시고 내쉬기 (v2.9) ---- */
+.no-mic .mic-pill { visibility: hidden; }
+.no-mic .meter, .no-mic #demoToggle { display: none !important; }
+.tube-area.split { gap: 20px; align-items: center; cursor: default; }
+.lobe .cut { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed rgba(20,30,60,.28); z-index: 1; }
+.thirds { display: flex; flex-direction: column-reverse; gap: 6px; height: 190px; padding-top: 40px; box-sizing: border-box; }
+.thirds i { flex: 1; width: 46px; display: grid; place-items: center; border-radius: 14px; border: 1.5px solid var(--line-2); background: #fff; font-style: normal; font-size: 17px; font-weight: 800; color: var(--ink-3); transition: background .15s, color .15s, border-color .15s; }
+.thirds i.on { background: #5B8FE8; border-color: #5B8FE8; color: #fff; }
+.g-thirds { align-items: flex-end; gap: 5px; padding-bottom: 4px; }
+.g-thirds i { width: 22px; border-radius: 8px; background: #5B8FE8; color: #fff; font-style: normal; font-size: 12px; font-weight: 800; display: grid; place-items: end center; padding-bottom: 4px; box-sizing: border-box; }
+.g-thirds i:nth-child(1) { height: 24px; } .g-thirds i:nth-child(2) { height: 46px; } .g-thirds i:nth-child(3) { height: 68px; }
+.g-thirds.down i { background: var(--coral); }
+.g-thirds.down i:nth-child(1) { height: 68px; } .g-thirds.down i:nth-child(3) { height: 24px; }
+.g-hold { align-items: center; }
+.g-hold b { font-size: 24px; font-weight: 800; letter-spacing: -0.03em; padding: 10px 14px; border-radius: 16px; border: 2px solid var(--ink); }
+.gc-art.split { align-items: flex-end; gap: 6px; padding-bottom: 8px; box-sizing: border-box; }
+.gc-art.split span { width: 26px; border-radius: 10px; background: #5B8FE8; color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: end center; padding-bottom: 5px; box-sizing: border-box; }
+.gc-art.split span:nth-child(1) { height: 34%; opacity: .55; } .gc-art.split span:nth-child(2) { height: 62%; opacity: .78; } .gc-art.split span:nth-child(3) { height: 90%; }
