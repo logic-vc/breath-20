@@ -453,3 +453,36 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .gc-art.split { align-items: flex-end; gap: 6px; padding-bottom: 8px; box-sizing: border-box; }
 .gc-art.split span { width: 26px; border-radius: 10px; background: #5B8FE8; color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: end center; padding-bottom: 5px; box-sizing: border-box; }
 .gc-art.split span:nth-child(1) { height: 34%; opacity: .55; } .gc-art.split span:nth-child(2) { height: 62%; opacity: .78; } .gc-art.split span:nth-child(3) { height: 90%; }
+
+/* ---- 내쉬기 훈련 3종: 스— 길게 / 끊어 내쉬기 / 내 기록 재기 (v2.10) ---- */
+.tube-area.solo { gap: 22px; align-items: center; }
+.tube-area.solo .chamber.wide { width: 104px; }
+.tube-area.rec { --H: 170px; }
+.pips { display: grid; grid-template-columns: repeat(4, 22px); gap: 9px; align-content: center; }
+.pips i { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line-2); background: #fff; transition: background .1s, border-color .1s, transform .1s; }
+.pips i.on { background: #5B8FE8; border-color: #5B8FE8; transform: scale(1.08); }
+.g-pips { align-items: center; gap: 5px; }
+.g-pips i { width: 14px; height: 14px; border-radius: 50%; background: #5B8FE8; animation: g-pip 2s linear infinite; }
+.g-pips i:nth-child(2) { animation-delay: .25s; } .g-pips i:nth-child(3) { animation-delay: .5s; } .g-pips i:nth-child(4) { animation-delay: .75s; }
+@keyframes g-pip { 0%, 12% { opacity: 1; transform: scale(1.2); } 25%, 100% { opacity: .3; transform: scale(1); } }
+.gc-art.hiss { align-items: center; }
+.gc-art.hiss u { position: absolute; left: 6px; right: 6px; top: 36px; height: 30px; border-radius: 8px; background: rgba(91,190,130,.22); border-top: 2px dashed rgba(40,140,90,.7); border-bottom: 2px dashed rgba(40,140,90,.7); }
+.gc-art.hiss b { position: relative; z-index: 1; width: 84px; height: 10px; border-radius: 10px; background: linear-gradient(90deg, #5B8FE8, #BDC4F3); }
+.gc-art.pulse { align-items: center; gap: 8px; }
+.gc-art.pulse b { width: 18px; height: 18px; border-radius: 50%; background: #5B8FE8; }
+.gc-art.pulse b:nth-child(2) { opacity: .8; } .gc-art.pulse b:nth-child(3) { opacity: .6; } .gc-art.pulse b:nth-child(4) { opacity: .4; }
+.gc-art.record { align-items: center; }
+.gc-art.record b { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; padding: 10px 12px; border-radius: 16px; border: 2px solid var(--ink); }
+.gc-art.record small { font-size: 13px; font-weight: 700; margin-left: 2px; }
+.rec-panel { width: 100%; max-width: 320px; display: grid; gap: 10px; text-align: left; }
+.rec-chips { display: flex; gap: 8px; justify-content: center; }
+.rec-chip { min-width: 72px; padding: 9px 14px; border-radius: 999px; border: 1.5px solid var(--line-2); background: #fff; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.rec-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.rec-head { font-size: 13px; font-weight: 700; }
+.rec-head em { font-style: normal; font-weight: 500; color: var(--ink-3); margin-left: 4px; }
+.rec-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; }
+.rec-list li { display: grid; grid-template-columns: 44px 1fr 58px; gap: 8px; align-items: center; font-size: 12.5px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rec-list li i { height: 8px; border-radius: 8px; background: var(--wash); overflow: hidden; }
+.rec-list li u { display: block; height: 100%; border-radius: 8px; background: #5B8FE8; }
+.rec-list li b { text-align: right; color: var(--ink); }
+.rec-list li.empty { display: block; text-align: center; color: var(--ink-3); padding: 6px 0; }
