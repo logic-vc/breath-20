@@ -32,7 +32,8 @@
 - 웹 반영 완료: `icons/` 전부 교체(maskable은 그림 58%로 원형 안전), 앱 안 마크(왼쪽 위·환영·완료 화면)도 같은 그림 `icons/mark.png`, manifest 배경·테마 `#FFFFFF`, 이름 `숨결 — 호흡 훈련`.
 - **버전 4 (versionCode 4, 1.0.0.3) 빌드·제출 완료 (11-29)**: 새 아이콘 + 여는 화면 흰색. 산출물 `C:\dev\sumgyeol_release\v4\sumgyeol-v4.aab`·`.apk` (업로드 키 서명, SHA-256 1C:50… 확인). Play 스토어 등록 아이콘도 `icon-512-light-noalpha.png`로 교체.
   - **다음 버전 만드는 법 (PWABuilder 사이트 없이 로컬)**: `v4\project\twa-manifest.json`의 `appVersionCode`·`appVersionName`을 올림 → `node gen.cjs <@bubblewrap/core가 깔린 node_modules 경로>` (프로젝트 생성) → `project`에서 `JAVA_HOME=C:/devtools/jdk-21.0.12.1+1 ANDROID_HOME=C:/devtools/android-sdk GRADLE_USER_HOME=C:/devtools/gradle-home ./gradlew.bat --no-daemon bundleRelease assembleRelease` → `python sign.py` (키 정보 파일에서 비밀번호를 읽어 환경변수로만 넘김, 출력 안 함). Bubblewrap CLI는 JDK 17만 받아서 CLI 대신 core만 쓴다. Play 업로드는 화면의 "업로드"가 처리 중에서 안 넘어가면 새로 고친 뒤 "라이브러리에서 추가".
-  - 실기기 확인은 못 함(폰 미연결). 폰에 깔린 v3는 업로드 키 서명본이라 `adb install -r sumgyeol-v4.apk`로 덮어쓸 수 있다.
+  - **12-08 사용자 폰(SM-A426N)에 v4 설치 완료** (`adb install -r`, v3 위에 덮어씀·기록 유지). 주소창 없이 열리고, 새 아이콘 마크와 훈련 카드 6개(v2.10) 확인. 캡처 `docs/screenshots-phone/v2.10-train-1.png`·`-2.png`. 설치 직후에는 예전 화면이 보였고 앱을 뒤로 가기로 닫았다 두 번 다시 여니 새 화면이 됐다.
+  - (이전 메모) 실기기 확인은 못 함(폰 미연결). 폰에 깔린 v3는 업로드 키 서명본이라 `adb install -r sumgyeol-v4.apk`로 덮어쓸 수 있다.
   - 스토어 스크린샷·그래픽 이미지는 옛 화면(v2.4, 남색 아이콘) 그대로다 — 교체 안 함.
 
 ## 훈련 3번째: 3번 나눠 마시고 내쉬기 (11-30, v2.9)
