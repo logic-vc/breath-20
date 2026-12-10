@@ -503,3 +503,23 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .rest-tip { margin-top: 10px; padding: 14px 16px; border-radius: var(--radius-sm); text-align: left; background: #F1F5FB; font-size: 13.5px; line-height: 1.55; color: var(--ink-2); }
 .rest-tip b { display: block; font-size: 14.5px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
 .rest-tip-end { margin-top: 6px; font-weight: 700; color: var(--ink); }
+/* ---- 나눠 마시기 박자 표시 · 스— 길게 내쉬기 선 그래프 (v2.12) ---- */
+.game-msg.big { font-size: 56px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+.thirds { gap: 5px; }
+.thirds i { --p: 0; width: 56px; border-width: 2px; background: linear-gradient(to top, #5B8FE8 calc(var(--p) * 100%), #fff 0); transition: color .15s, border-color .15s, box-shadow .15s; }
+.thirds i.on { background: linear-gradient(to top, #5B8FE8 calc(var(--p) * 100%), #fff 0); border-color: #5B8FE8; color: #fff; }
+.thirds.out i, .thirds.out i.on { background: linear-gradient(to top, var(--coral) calc(var(--p) * 100%), #fff 0); }
+.thirds.out i.on { border-color: var(--coral); }
+.thirds i.next { border-color: var(--ink); color: var(--ink); box-shadow: 0 0 0 4px rgba(27, 31, 42, .1); }
+.thirds u { --p: 0; flex: none; width: 56px; height: 8px; border-radius: 8px; background: linear-gradient(to right, var(--ink-3) calc(var(--p) * 100%), var(--wash) 0); }
+.thirds u.run { background: linear-gradient(to right, var(--ink) calc(var(--p) * 100%), var(--wash) 0); }
+.opt-label { font-size: 12.5px; font-weight: 700; color: var(--ink-3); text-align: center; margin-bottom: -4px; }
+.rec-chips { flex-wrap: wrap; }
+.tube-area.graph { --H: 230px; align-items: stretch; }
+.hiss-graph { display: block; width: 100%; max-width: 420px; height: 100%; margin: 0 auto; border-radius: 22px; border: 1.5px solid var(--line-2); background: #fff; }
+.g-line { align-items: stretch; }
+.g-line u { position: absolute; left: 4px; right: 4px; top: 26px; height: 26px; border-radius: 8px; background: rgba(91,190,130,.25); border-top: 2px dashed rgba(40,140,90,.7); border-bottom: 2px dashed rgba(40,140,90,.7); }
+.g-line i { position: absolute; left: 8px; right: 8px; top: 37px; height: 4px; border-radius: 4px; background: #3BB273; transform-origin: left; animation: g-bar 3s linear infinite; }
+.gc-art.hiss b { background: #3BB273; height: 5px; }
+.no-mic .game-msg { min-height: 60px; display: grid; place-items: center; }
+.thirds i:not(.on) { color: var(--ink-2); }

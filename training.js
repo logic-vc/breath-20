@@ -3,8 +3,10 @@
    마이크로 숨소리의 '세기'를 가늠해 하는 호흡 훈련 2종 + 박자 따라 하기 1종
      · 공 띄우기       (입술을 좁혀 '슈웁—' 세게 당겨 마시기: 세기에 따라 공 1·2·3개)
      · 일정하게 마시기 (입술을 좁혀 '스—' 소리 나게 마시기: 초록 칸에 공을 두는 동안 폐가 차오름)
-     · 3번 나눠 마시고 내쉬기 (마이크 없음. 코로 3번 나눠 0→100%, 멈춤, 입으로 3번 나눠 100→0%)
-     · 스— 길게 내쉬기 (스— 소리를 같은 세기로 8→16초. 폐 그림이 100%에서 빠짐)
+     · 3번 나눠 마시고 내쉬기 (마이크 없음. 3·2·1 뒤 코로 3번 나눠 0→100%, 멈춤, 입으로 3번 나눠 100→0%.
+                               칸 3개가 시간에 맞춰 차오름. 속도 3가지, 다음 회를 탭으로 시작하기 선택)
+     · 스— 길게 내쉬기 (스— 소리를 같은 세기로 8→16초. 소리 크기를 선 그래프로 그리고,
+                        처음 1.5초 평균을 기준선으로 한 띠 안에 머문 시간(일정도 %)을 잼. 크게/조용히 맞추기 없음)
      · 끊어 내쉬기     (한 숨에 스·스·스 4→12번. 소리가 올라오는 횟수를 셈)
      · 내 기록 재기    (아— 또는 스—를 가장 길게 낸 시간을 날짜별로 저장. 평가·기준치 없음)
    흐름: 방법 안내(그림 3줄) → 마이크 맞추기 → 연습 1회 → 본 훈련 5회
@@ -28,11 +30,23 @@
     balls: { title: '공 띄우기', thresholds: [0.25, 0.5, 0.8], labels: ['약', '중', '강'], holdGoal: 2 },
     steady: { title: '일정하게 마시기', zone: [0.38, 0.62], fillGoal: 4 },
     // 마이크 없이 박자에 맞춰 따라 하는 훈련. step=한 번에 걸리는 시간(움직임 move + 잠깐 쉼), 단위 초
-    split: { title: '3번 나눠 마시고 내쉬기', step: 1.3, move: 0.6, hold: 3, rest: 2.5 },
+    // 한 회 = (준비/숨 고르기) → 3·2·1 → 마시기 3번 → 멈춤 → 내쉬기 3번. 한 모금 시간은 SPEEDS에서 고른다 (v2.12)
+    split: { title: '3번 나눠 마시고 내쉬기', hold: 3, rest: 2.5, count: 3 },
     // 내쉬기 훈련 (v2.10). goals = 회차별 목표(스—는 초, 끊어 내쉬기는 번)
-    hiss: { title: '스— 길게 내쉬기', zone: [0.35, 0.8], goals: [8, 10, 12, 14, 16] },
+    // v2.12: 크게/조용히 맞추기 없이, 처음 baseT초의 평균 세기를 기준선으로 잡고 ±band(dB) 띠 안에 머문 시간을 잰다
+    hiss: { title: '스— 길게 내쉬기', goals: [8, 10, 12, 14, 16], baseFrom: 0.3, baseT: 1.5, band: 4, span: 12 },
     pulse: { title: '끊어 내쉬기', goals: [4, 6, 8, 10, 12], on: 0.3, off: 0.16 },
     record: { title: '내 기록 재기', reps: 3 },
+  };
+  // 나눠 마시기 속도: move = 한 모금이 차오르는 시간, gap = 모금 사이 잠깐 멈춤 (초). 예전 값은 0.6 / 0.7
+  const SPEEDS = {
+    slow: { label: '느리게', move: 1.6, gap: 1.0 },
+    normal: { label: '보통', move: 1.2, gap: 0.8 },
+    fast: { label: '빠르게', move: 0.8, gap: 0.5 },
+  };
+  const splitOpt = () => {
+    const o = rec.splitOpt || {};
+    return { speed: SPEEDS[o.speed] ? o.speed : 'normal', tap: !!o.tap };
   };
   const isPaced = () => G.game === 'split';
   const isExhale = () => G.game === 'hiss' || G.game === 'pulse' || G.game === 'record';
@@ -59,13 +73,14 @@
       { art: '<div class="g-art g-lungs"><span class="lobe l"><i></i></span><span class="lobe r"><i></i></span></div>', text: '칸 안에 있는 동안 <b>폐가 차요</b>. 가득 채우면 ⭐' },
     ],
     split: [
+      { art: '<div class="g-art g-hold"><b>3·2·1</b></div>', text: '<b>3·2·1</b>을 세고 시작해요. 칸이 차오르는 동안 마시기' },
       { art: '<div class="g-art g-thirds"><i>1</i><i>2</i><i>3</i></div>', text: '<em>코로</em><b>3번 나눠</b> 가득 마시기' },
       { art: '<div class="g-art g-hold"><b>3초</b></div>', text: '가득 찬 채로 <b>멈춤</b>' },
       { art: '<div class="g-art g-thirds down"><i>1</i><i>2</i><i>3</i></div>', text: '<em>입으로</em><b>3번 나눠</b> 끝까지 내쉬기' },
     ],
     hiss: [
       { art: PHONE, text: '폰을 입 앞 <b>한 뼘</b>에' },
-      { art: '<div class="g-art g-zone"><u></u><i></i></div>', text: '<em>스—</em>가득 마시고 <b>같은 세기</b>로 길게 내쉬기' },
+      { art: '<div class="g-art g-line"><u></u><i></i></div>', text: '<em>스—</em>처음 낸 <b>세기 그대로</b>. 선이 <b>초록 띠</b> 안에 머물게' },
       { art: '<div class="g-art g-hold"><b>8초</b></div>', text: '<b>8초</b>부터 16초까지. 버티면 ⭐' },
     ],
     pulse: [
@@ -162,6 +177,8 @@
     reps: [], rep: null, lowT: 0, highT: 0, cool: 0,
     practice: false, afterCool: null, pkey: '',
     kind: 'a', lastCount: 0,
+    lead: 0, wait: false, L: 0, out: false, next: -1, // 나눠 마시기: 준비 시간, 탭 기다림, 칸 높이(0~5), 내쉬는 중, 다음 칸
+    dbG: -100, graph: null,                           // 스— 길게: 그래프용 소리 크기(dB), 그리는 중인 그래프
     raf: 0, last: 0,
   };
 
@@ -172,6 +189,15 @@
     const on = G.game === 'record';
     const hist = $('#recHist');
     el.recPanel.hidden = !on; hist.hidden = !on;
+    if (G.game === 'split') {
+      // 속도와 시작 방식 고르기 (훈련 중에는 숨긴다)
+      const o = splitOpt();
+      const sp = Object.keys(SPEEDS).map((k) => `<button class="rec-chip${k === o.speed ? ' on' : ''}" data-speed="${k}">${SPEEDS[k].label}</button>`).join('');
+      const tp = [['0', '자동으로 이어서'], ['1', '탭해서 시작']].map(([v, lb]) => `<button class="rec-chip${(o.tap ? '1' : '0') === v ? ' on' : ''}" data-tap="${v}">${lb}</button>`).join('');
+      el.recPanel.innerHTML = `<p class="opt-label">속도</p><div class="rec-chips">${sp}</div><p class="opt-label">다음 회 시작</p><div class="rec-chips">${tp}</div>`;
+      el.recPanel.hidden = G.state === 'paced';
+      return;
+    }
     if (!on) return;
     const list = recList(G.kind).slice(-7), top = Math.max(1, ...list.map((x) => x.s));
     const chips = Object.keys(KINDS).map((k) => `<button class="rec-chip${k === G.kind ? ' on' : ''}" data-kind="${k}">${KINDS[k]}</button>`).join('');
@@ -188,14 +214,15 @@
     el.bestSteady.textContent = s ? `최고 ⭐ ${s.bestStars}/${REPS} · 안정도 ${s.bestPct}%` : '';
     el.bestSplit.textContent = rec.split ? `${rec.split.plays}번 완료` : '';
     const h = rec.hiss, p = rec.pulse, ba = recBest('a'), bs = recBest('s');
-    el.bestHiss.textContent = h ? `최고 ⭐ ${h.bestStars}/${REPS} · ${h.bestSecs.toFixed(1)}초` : '';
+    el.bestHiss.textContent = h ? `최고 ⭐ ${h.bestStars}/${REPS} · ${h.bestSecs.toFixed(1)}초${h.bestPct != null ? ` · 일정도 ${h.bestPct}%` : ''}` : '';
     el.bestPulse.textContent = p ? `최고 ⭐ ${p.bestStars}/${REPS} · ${p.bestCount}번` : '';
     el.bestRecord.textContent = [ba ? `아— ${ba.toFixed(1)}초` : '', bs ? `스— ${bs.toFixed(1)}초` : ''].filter(Boolean).join(' · ');
   }
 
   function buildTubes() {
     el.area.innerHTML = '';
-    el.area.classList.toggle('steady', G.game === 'steady' || G.game === 'hiss');
+    el.area.classList.toggle('steady', G.game === 'steady');
+    el.area.classList.toggle('graph', G.game === 'hiss');
     el.area.classList.toggle('split', G.game === 'split');
     el.area.classList.toggle('solo', G.game === 'pulse' || G.game === 'record');
     el.area.classList.toggle('rec', G.game === 'record');
@@ -205,9 +232,14 @@
       const l = document.createElement('div'); l.className = 'lungs';
       l.innerHTML = `<span class="trachea"></span><span class="lobe l"><i></i>${cuts}</span><span class="lobe r"><i></i>${cuts}</span><b class="lung-pct">0%</b>`;
       el.area.appendChild(l);
+      // 칸 3개 + 칸 사이 '잠깐 멈춤' 막대 2개. 아래에서 위로 차오르고, 내쉴 때는 위에서부터 빠진다
       const t = document.createElement('div'); t.className = 'thirds';
-      t.innerHTML = '<i>1</i><i>2</i><i>3</i>';
+      t.innerHTML = '<i>1</i><u></u><i>2</i><u></u><i>3</i>';
       el.area.appendChild(t);
+    } else if (G.game === 'hiss') {
+      const c = document.createElement('canvas'); c.className = 'hiss-graph';
+      el.area.appendChild(c);
+      G.graph = null;
     } else if (G.game === 'balls') {
       GAMES.balls.labels.forEach((lb) => {
         const c = document.createElement('div'); c.className = 'chamber';
@@ -238,7 +270,7 @@
     p.innerHTML = Array.from({ length: goalNow() }, () => '<i></i>').join('');
   }
 
-  function setMsg(m, s = '') { el.msg.textContent = m; el.sub.textContent = s; }
+  function setMsg(m, s = '', big = false) { el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big); }
   function setPill(mode) {
     el.pill.classList.toggle('live', mode === 'live'); el.pill.classList.toggle('demo', mode === 'demo');
     el.pillText.textContent = mode === 'live' ? '마이크 켜짐' : mode === 'demo' ? '체험' : '대기';
@@ -261,7 +293,7 @@
   }
   const IDLE = {
     balls: '슈웁— 세게 당기기', steady: '스— 초록 칸에 맞추기', split: '코로 3번 · 멈춤 · 입으로 3번',
-    hiss: '스— 같은 세기로 길게', pulse: '스 · 스 · 스 끊어 내쉬기', record: '가장 길게 소리 내기',
+    hiss: '스— 선을 초록 띠 안에', pulse: '스 · 스 · 스 끊어 내쉬기', record: '가장 길게 소리 내기',
   };
   const guideOpen = () => !el.guide.hidden;
   function markSeen() { rec.seen = rec.seen || {}; rec.seen[G.game] = true; persist(); }
@@ -271,56 +303,81 @@
     showGuide(false);
     setMsg(IDLE[G.game], `${repsN()}회`);
     el.start.textContent = '시작'; el.start.disabled = false; el.demo.hidden = false;
+    renderRecPanel();
   }
 
-  /* ---------- 3번 나눠 마시고 내쉬기 (박자 따라 하기, 마이크 없음) ---------- */
+  /* ---------- 3번 나눠 마시고 내쉬기 (박자 따라 하기, 마이크 없음) ----------
+     한 회의 시간표: 준비(또는 숨 고르기) → 3·2·1 → 마시기(모금·멈춤·모금·멈춤·모금) → 멈춤 → 내쉬기(같은 박자)
+     칸 높이 L(0~5): 0~1 첫 칸, 1~2 첫 멈춤 막대, 2~3 둘째 칸, 3~4 둘째 멈춤 막대, 4~5 셋째 칸 */
   function pacedAt(t) {
-    const g = GAMES.split, tin = 3 * g.step;
-    const part = (x) => {
-      const k = Math.min(2, Math.floor(x / g.step));
-      const u = clamp((x - k * g.step) / g.move, 0, 1);
-      return { k, v: (k + u * u * (3 - 2 * u)) / 3 };
+    const g = GAMES.split, sp = SPEEDS[splitOpt().speed];
+    const seg = [sp.move, sp.gap, sp.move, sp.gap, sp.move], len = 3 * sp.move + 2 * sp.gap;
+    const level = (x) => { // 구간 안에서 지난 시간 x → { i: 몇 번째 조각, L: 칸 높이 }
+      let i = 0;
+      while (i < 4 && x >= seg[i]) { x -= seg[i]; i += 1; }
+      return { i, L: i + clamp(x / seg[i], 0, 1), left: seg[i] - x };
     };
-    if (t < tin) { const p = part(t); return { ph: 'in', k: p.k, fill: p.v }; }
-    t -= tin;
-    if (t < g.hold) return { ph: 'hold', k: 0, fill: 1, left: g.hold - t };
+    if (t < G.lead) return { ph: 'lead', L: 0 };
+    t -= G.lead;
+    if (t < g.count) return { ph: 'count', n: g.count - Math.floor(t), L: 0 };
+    t -= g.count;
+    if (t < len) { const p = level(t); return { ph: 'in', k: p.i >> 1, gap: p.i % 2 === 1, L: p.L }; }
+    t -= len;
+    if (t < g.hold) return { ph: 'hold', L: 5, left: g.hold - t };
     t -= g.hold;
-    if (t < tin) { const p = part(t); return { ph: 'out', k: p.k, fill: 1 - p.v }; }
-    return { ph: 'rest', k: 0, fill: 0 };
+    if (t < len) { const p = level(t); return { ph: 'out', k: p.i >> 1, gap: p.i % 2 === 1, L: 5 - p.L }; }
+    return { ph: 'end', L: 0 };
   }
+  const sipsOf = (L) => [0, 2, 4].reduce((a, j) => a + clamp(L - j, 0, 1), 0) / 3; // 칸 높이 → 폐가 찬 정도(0~1)
   function startPaced() {
     showGuide(false);
-    G.state = 'paced'; G.t = -3; G.reps = []; G.fill = 0; G.pkey = '';
+    G.state = 'paced'; G.t = 0; G.lead = 1; G.wait = false; G.reps = []; G.fill = 0; G.L = 0; G.pkey = '';
     el.start.textContent = '그만하기'; el.start.disabled = false;
-    Tick.init(); keepAwake(true); renderDots();
+    Tick.init(); keepAwake(true); renderDots(); renderRecPanel();
   }
-  function stopPaced() { keepAwake(false); G.fill = 0; G.pkey = ''; }
+  function stopPaced() { keepAwake(false); G.fill = 0; G.L = 0; G.out = false; G.next = -1; G.wait = false; G.pkey = ''; }
+  function tapPaced() { // '탭해서 시작'일 때: 화면을 누르면 다음 회의 3·2·1이 시작된다
+    if (G.state !== 'paced' || !G.wait) return;
+    G.wait = false; G.t = 0; G.lead = 0.4; G.pkey = ''; Tick.init();
+  }
   function updatePaced() {
-    const g = GAMES.split, L = 6 * g.step + g.hold + g.rest;
-    if (G.t < 0) { setMsg('준비', `${Math.ceil(-G.t)}`); return; }
-    if (G.t >= L) {
-      G.reps.push({ star: false }); G.t -= L; G.pkey = ''; renderDots();
+    if (G.wait) { G.L = 0; G.out = false; G.next = 0; setMsg('숨 고르기', '준비되면 화면을 탭'); return; }
+    const p = pacedAt(G.t);
+    if (p.ph === 'end') {
+      G.reps.push({ star: false }); G.pkey = ''; G.L = 0; G.fill = 0; G.out = false; renderDots();
       if (G.reps.length >= REPS) {
         G.state = 'result'; stopPaced();
         rec.split = { plays: ((rec.split && rec.split.plays) || 0) + 1 }; persist();
         if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
         setMsg(`${REPS}회 완료`, '');
-        el.start.textContent = '다시 하기'; el.start.disabled = false;
+        el.start.textContent = '다시 하기'; el.start.disabled = false; renderRecPanel();
         return;
       }
+      if (splitOpt().tap) { G.wait = true; return; }
+      G.t = 0; G.lead = GAMES.split.rest; // 숨 고르기 뒤 다시 3·2·1
+      return;
     }
-    const p = pacedAt(G.t), key = p.ph + p.k;
+    // 신호: 3·2·1마다 낮은 틱, 모금이 시작되는 순간마다 틱 + 진동
+    const key = p.ph + (p.n || '') + (p.k != null ? p.k : '') + (p.gap ? 'g' : '');
     if (key !== G.pkey) {
       G.pkey = key;
-      if (p.ph === 'in') { Tick.play(520 + p.k * 130); if (navigator.vibrate) navigator.vibrate(25); }
-      else if (p.ph === 'out') { Tick.play(520 - p.k * 90); if (navigator.vibrate) navigator.vibrate(25); }
+      const buzz = (ms) => { if (navigator.vibrate) navigator.vibrate(ms); };
+      if (p.ph === 'count') { Tick.play(392, 0.1); buzz(12); }
+      else if (p.ph === 'in' && !p.gap) { Tick.play(520 + p.k * 130); buzz(30); }
+      else if (p.ph === 'out' && !p.gap) { Tick.play(520 - p.k * 90); buzz(30); }
       else if (p.ph === 'hold') Tick.play(880, 0.3);
     }
-    G.fill = p.fill;
-    if (p.ph === 'in') setMsg('코로 마시기', `${p.k + 1} / 3`);
-    else if (p.ph === 'hold') setMsg('멈춤', `${Math.ceil(p.left)}`);
-    else if (p.ph === 'out') setMsg('입으로 내쉬기', `${p.k + 1} / 3`);
-    else setMsg('숨 고르기', `${G.reps.length + 1} / ${REPS}`);
+    G.L = p.L; G.fill = sipsOf(p.L); G.out = p.ph === 'out';
+    // 다음에 시작될 칸(테두리로 미리 알려 준다): 시작 전에는 1번, 모금 사이 멈춤에는 다음 칸, 가득 멈춤에는 3번(내쉬기 첫 칸)
+    G.next = p.ph === 'lead' || p.ph === 'count' ? 0
+      : p.ph === 'hold' ? 2
+      : p.gap ? (p.ph === 'in' ? p.k + 1 : 1 - p.k) : -1;
+    const round = `${G.reps.length + 1} / ${REPS}회`;
+    if (p.ph === 'lead') setMsg(G.reps.length ? '숨 고르기' : '준비', round);
+    else if (p.ph === 'count') setMsg(String(p.n), '곧 코로 마시기', true);
+    else if (p.ph === 'hold') setMsg('멈춤', `${Math.ceil(p.left)} · 곧 입으로 내쉬기`);
+    else if (p.gap) setMsg('잠깐 멈춤', `다음 ${p.k + 2}번째`);
+    else setMsg(p.ph === 'in' ? '코로 마시기' : '입으로 내쉬기', `${p.k + 1} / 3`);
   }
 
   function openGame(game) {
@@ -340,12 +397,12 @@
   }
 
   async function begin(demo, practice) {
-    G.demo = demo; G.practice = practice; G.reps = []; G.rep = null; G.pos = [0, 0, 0]; G.ballPos = 0; G.fill = 0; G.cool = 0; renderDots();
+    G.demo = demo; G.practice = practice; G.reps = []; G.rep = null; G.pos = [0, 0, 0]; G.ballPos = 0; G.fill = 0; G.cool = 0; G.graph = null; G.demoN = 0; renderDots();
     showGuide(false);
     el.start.disabled = true; el.demo.hidden = true;
     if (demo) {
       setPill('demo'); G.calibrated = true; G.t = 0; G.state = 'ready';
-      setMsg('준비', '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
+      setMsg('준비', G.game === 'hiss' ? '그래프를 길게 누르면 스— 소리를 내는 거예요' : '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
       return;
     }
     try {
@@ -356,7 +413,8 @@
       setMsg('마이크를 쓸 수 없어요', '마이크를 허용하거나 아래 체험을 눌러 보세요');
       return;
     }
-    setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = 'calib-quiet';
+    // 스— 길게 내쉬기는 크게/조용히 맞추기를 하지 않는다. 주변 소리만 1초 남짓 듣고 바로 시작한다
+    setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = G.game === 'hiss' ? 'settle' : 'calib-quiet';
   }
 
   function startPractice() {
@@ -389,11 +447,25 @@
       return;
     }
     const r = G.rep; r.t += dt; r.maxN = Math.max(r.maxN, n);
-    if (n >= 0.08) r.on = r.t; // 소리가 이어진 시간(끝의 조용한 구간은 빼고 잰다)
+    // 스— 길게: 기준선보다 한참(12dB) 작아지면 소리가 끝난 것으로 본다
+    const faded = G.game === 'hiss' && r.base != null && G.dbG < r.base - 12;
+    if (n >= 0.08 && !faded) r.on = r.t; // 소리가 이어진 시간(끝의 조용한 구간은 빼고 잰다)
     if (G.game === 'hiss') {
-      const goal = goalNow(), inZ = n >= g.zone[0] && n <= g.zone[1];
-      if (inZ) r.zone += dt;
-      setMsg(r.on >= goal ? '좋아요, 끝까지!' : inZ ? '그대로!' : n < g.zone[0] ? '조금 더 세게 ↑' : '조금 약하게 ↓', `${r.on.toFixed(1)} / ${goal}초`);
+      const goal = goalNow();
+      if (!r.pts) { r.pts = []; r.sum = 0; r.cnt = 0; r.base = null; r.inT = 0; r.allT = 0; G.graph = r; r.goal = goal; }
+      r.pts.push(r.t, G.dbG);
+      if (r.base == null) {
+        // 처음 1.5초(맨 앞 0.3초는 소리가 올라오는 중이라 뺀다)의 평균이 기준선
+        if (r.t >= g.baseFrom) { r.sum += G.dbG; r.cnt += 1; }
+        if (r.t >= g.baseT && r.cnt) r.base = r.sum / r.cnt;
+        setMsg('기준 잡는 중', `${r.on.toFixed(1)} / ${goal}초 · 그 세기 그대로`);
+      } else {
+        const d = G.dbG - r.base, inB = Math.abs(d) <= g.band;
+        if (d > -2 * g.band) r.onG = r.t; // 소리가 꺼지며 뚝 떨어지는 꼬리는 그래프·점수에서 뺀다
+        if (!faded) { r.allT += dt; if (inB) r.inT += dt; }
+        const pct = Math.round((r.inT / Math.max(r.allT, 0.2)) * 100);
+        setMsg(inB ? (r.on >= goal ? '좋아요, 끝까지!' : '그대로!') : d < 0 ? '조금 더 세게 ↑' : '조금 약하게 ↓', `${r.on.toFixed(1)} / ${goal}초 · 일정도 ${pct}%`);
+      }
     } else if (G.game === 'pulse') {
       if (!r.up && n > g.on) { r.up = true; r.count += 1; G.lastCount = r.count; } else if (r.up && n < g.off) r.up = false;
       setMsg('스 · 스 · 스', `${r.count} / ${goalNow()}번`);
@@ -410,18 +482,19 @@
       const pct = Math.round(clamp(r.zone / g.fillGoal, 0, 1) * 100);
       setMsg(pct >= 100 ? '가득!' : inZ ? '그대로!' : n < g.zone[0] ? '더 세게 ↑' : '약하게 ↓', `${pct}%`);
     }
-    G.lowT = n < 0.08 ? G.lowT + dt : 0;
+    G.lowT = n < 0.08 || faded ? G.lowT + dt : 0;
     if (G.lowT > (G.game === 'pulse' ? 1.0 : 0.6)) finishRep();
   }
 
   function finishRep() {
     const r = G.rep; G.rep = null; G.highT = 0; G.lowT = 0;
-    if (!r || (G.game === 'pulse' ? r.count < 2 : r.t < 1.2)) { if (G.state === 'play') idleMsg(); return; } // 짧은 잡음은 무시
+    if (!r || (G.game === 'pulse' ? r.count < 2 : r.t < 1.2)) { if (G.graph === r) G.graph = null; if (G.state === 'play') idleMsg(); return; } // 짧은 잡음은 무시
     const g = GAMES[G.game];
+    if (G.game === 'hiss') r.pct = hissPct(r);
     const res = G.game === 'balls'
       ? { star: r.hold >= g.holdGoal, hold: r.hold, peakBalls: r.peakBalls, t: r.t }
       : G.game === 'hiss'
-        ? { star: r.on >= goalNow(), secs: r.on, pct: Math.round(clamp(r.zone / Math.max(r.on, 0.5), 0, 1) * 100) }
+        ? { star: r.on >= goalNow(), secs: r.on, pct: r.pct }
         : G.game === 'pulse'
           ? { star: r.count >= goalNow(), count: r.count }
           : G.game === 'record'
@@ -430,7 +503,7 @@
     if (G.state === 'practice') {
       // 연습은 기록하지 않는다. 결과만 알려 주고 본 훈련으로.
       const ok = G.game === 'balls' ? res.peakBalls > 0 : G.game === 'hiss' ? res.secs > 2 : G.game === 'pulse' ? res.count >= 2 : res.zone > 0.5;
-      setMsg(ok ? '좋아요!' : '입술을 좁혀 소리 나게', `이제 ${REPS}회 시작`);
+      setMsg(ok ? '좋아요!' : '입술을 좁혀 소리 나게', G.game === 'hiss' && res.pct != null ? `일정도 ${res.pct}% · 이제 ${REPS}회 시작` : `이제 ${REPS}회 시작`);
       G.cool = 2.2; G.afterCool = startPlay;
       return;
     }
@@ -438,7 +511,7 @@
     if (navigator.vibrate) navigator.vibrate(res.star ? [40, 60, 40] : 30);
     if (G.reps.length >= repsN()) return finishGame();
     if (G.game === 'record') setMsg(`${res.secs.toFixed(1)}초`, '숨 고르기');
-    else if (G.game === 'hiss') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.secs.toFixed(1)}초 · 숨 고르기`);
+    else if (G.game === 'hiss') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.secs.toFixed(1)}초${res.pct != null ? ` · 일정도 ${res.pct}%` : ''} · 숨 고르기`);
     else if (G.game === 'pulse') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.count}번 · 숨 고르기`);
     else setMsg(res.star ? '⭐ 성공' : '한 번 더', '숨 고르기');
     G.cool = isExhale() ? 3 : 1.8; G.afterCool = idleMsg;
@@ -449,10 +522,13 @@
     const stars = G.reps.filter((x) => x.star).length;
     if (G.game === 'hiss') {
       const bestSecs = Math.max(...G.reps.map((x) => x.secs));
-      const avg = Math.round(G.reps.reduce((a, x) => a + x.pct, 0) / G.reps.length);
+      // 일정도 = 기준선 띠 안에 머문 시간의 비율. 너무 짧아 기준선을 못 잡은 회차는 평균에서 뺀다
+      const scored = G.reps.filter((x) => x.pct != null);
+      const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.pct, 0) / scored.length) : null;
       const cur = rec.hiss || { bestStars: 0, bestSecs: 0, plays: 0 };
       rec.hiss = { bestStars: Math.max(cur.bestStars, stars), bestSecs: Math.max(cur.bestSecs, bestSecs), plays: cur.plays + 1 };
-      setMsg(`⭐ ${stars} / ${REPS}`, `가장 길게 ${bestSecs.toFixed(1)}초 · 고르기 ${avg}%`);
+      if (avg != null) rec.hiss.bestPct = Math.max(cur.bestPct || 0, avg); else if (cur.bestPct != null) rec.hiss.bestPct = cur.bestPct;
+      setMsg(avg != null ? `일정도 ${avg}%` : `⭐ ${stars} / ${REPS}`, avg != null ? `띠 안에 머문 시간 · ⭐ ${stars} / ${REPS} · 가장 길게 ${bestSecs.toFixed(1)}초` : `가장 길게 ${bestSecs.toFixed(1)}초`);
     } else if (G.game === 'pulse') {
       const bestCount = Math.max(...G.reps.map((x) => x.count));
       const cur = rec.pulse || { bestStars: 0, bestCount: 0, plays: 0 };
@@ -484,6 +560,76 @@
     el.start.textContent = '다시 하기'; el.start.disabled = false; el.demo.hidden = false;
   }
 
+  /* ---------- 스— 길게 내쉬기: 일정도 점수와 실시간 선 그래프 ---------- */
+  // 기준선이 잡힌 뒤부터 소리가 끝나기 직전까지, 띠(기준선 ±band dB) 안에 있던 시간의 비율(%)
+  function hissPct(r) {
+    const g = GAMES.hiss;
+    if (!r.pts || r.base == null) return null;
+    const end = Math.min(r.on, r.onG || r.on) - 0.15; // 소리가 꺼지는 꼬리는 점수에서 뺀다
+    let all = 0, inB = 0;
+    for (let i = 2; i < r.pts.length; i += 2) {
+      const t = r.pts[i], d = t - r.pts[i - 2];
+      if (t < g.baseT || t > end) continue;
+      all += d; if (Math.abs(r.pts[i + 1] - r.base) <= g.band) inB += d;
+    }
+    return all >= 1 ? Math.round((inB / all) * 100) : null;
+  }
+  const HC = { ok: '#3BB273', warn: '#F9701E', bad: '#E5484D', pre: '#8A93A6', ink: '#1B1F2A' };
+  function drawHiss() {
+    const cv = el.area.querySelector('.hiss-graph'); if (!cv) return;
+    const g = GAMES.hiss, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    if (!W || !H) return;
+    if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+    const r = G.graph, goal = r ? r.goal : goalNow();
+    const padL = 10, padR = 10, plotW = W - padL - padR, mid = H / 2, unit = (H / 2 - 12) / g.span; // 1dB가 몇 px인지
+    const tMax = Math.max(goal * 1.12, r ? r.t : 0);
+    const X = (t) => padL + (t / tMax) * plotW;
+    // 기준선이 아직 없으면 지금까지의 평균을 가운데로 삼아 그린다(1.5초 뒤에 기준선으로 고정)
+    const center = !r ? 0 : r.base != null ? r.base : r.cnt ? r.sum / r.cnt : r.pts[1];
+    const Y = (db) => clamp(mid - (db - center) * unit, 4, H - 4);
+    // 허용 띠와 기준선
+    const has = r && r.base != null;
+    c.fillStyle = has ? 'rgba(59,178,115,.16)' : 'rgba(27,31,42,.045)';
+    c.fillRect(padL, mid - g.band * unit, plotW, g.band * 2 * unit);
+    c.setLineDash([5, 5]); c.lineWidth = 1.5; c.strokeStyle = has ? 'rgba(40,140,90,.7)' : 'rgba(27,31,42,.18)';
+    [-1, 1].forEach((s) => { c.beginPath(); c.moveTo(padL, mid + s * g.band * unit); c.lineTo(padL + plotW, mid + s * g.band * unit); c.stroke(); });
+    // 목표 시간 세로선
+    c.strokeStyle = 'rgba(27,31,42,.35)'; c.beginPath(); c.moveTo(X(goal), 6); c.lineTo(X(goal), H - 6); c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = 'rgba(27,31,42,.55)'; c.font = '700 12px Pretendard, "Noto Sans KR", sans-serif'; c.textAlign = 'right';
+    c.fillText(`${goal}초`, X(goal) - 5, 18);
+    if (!r || r.pts.length < 4) return;
+    // 기준을 잡는 구간 표시
+    c.fillStyle = 'rgba(27,31,42,.06)'; c.fillRect(padL, 0, X(g.baseT) - padL, H);
+    c.fillStyle = 'rgba(27,31,42,.55)'; c.textAlign = 'left'; c.fillText('기준', padL + 6, 18);
+    const tEnd = r.base != null && G.rep !== r ? Math.min(r.on, r.onG || r.on) - 0.05 : r.on + 0.05; // 끝난 뒤에는 소리가 꺼지는 꼬리를 그리지 않는다
+    // 선: 띠 안 초록, 벗어나면 주황, 많이 벗어나면(띠의 2배) 빨강. 기준선이 잡히기 전은 회색
+    c.lineWidth = 3.5; c.lineCap = 'round'; c.lineJoin = 'round';
+    const colorAt = (t, db) => {
+      if (r.base == null || t < g.baseT) return HC.pre;
+      const d = Math.abs(db - r.base);
+      return d <= g.band ? HC.ok : d <= g.band * 2 ? HC.warn : HC.bad;
+    };
+    let col = null, last = 0;
+    for (let i = 2; i < r.pts.length; i += 2) {
+      if (r.pts[i] > tEnd) break;
+      last = i;
+      const k = colorAt(r.pts[i], r.pts[i + 1]);
+      if (k !== col) {
+        if (col) c.stroke();
+        col = k; c.strokeStyle = k; c.beginPath(); c.moveTo(X(r.pts[i - 2]), Y(r.pts[i - 1]));
+      }
+      c.lineTo(X(r.pts[i]), Y(r.pts[i + 1]));
+    }
+    if (col) c.stroke();
+    // 지금 위치 점(내쉬는 중일 때만)
+    if (G.rep === r) {
+      c.fillStyle = col || HC.pre; c.beginPath(); c.arc(X(r.pts[last]), Y(r.pts[last + 1]), 6, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+    }
+  }
+
   /* ---------- 프레임 루프 ---------- */
   function frame(now) {
     G.raf = requestAnimationFrame(frame);
@@ -496,11 +642,21 @@
       const top = G.game === 'hiss' ? 0.58 : 1, rate = G.game === 'pulse' ? 16 : G.pressed ? (isExhale() ? 5 : 1.8) : 5;
       G.demoN += ((G.pressed ? top : 0) - G.demoN) * (1 - Math.exp(-dt * rate));
       rawN = G.demoN;
+      // 체험: 누르는 동안 살짝 흔들리는 가짜 소리 크기를 그래프에 그린다
+      if (G.game === 'hiss') G.dbG = -56 + G.demoN * 52 + Math.sin(now / 230) * 1.6 + Math.sin(now / 1700) * 3.2;
     } else if (Mic.active()) {
       const db = Mic.read();
+      G.dbG += (db - G.dbG) * (1 - Math.exp(-dt * 10)); // 그래프용: 오르내림을 같은 빠르기로 따라간다
       G.dbS += (db - G.dbS) * (1 - Math.exp(-dt * (db > G.dbS ? 40 : G.game === 'pulse' ? 18 : 7))); // 끊어 내쉬기는 소리가 빨리 떨어져야 셀 수 있다
       if (G.state === 'calib-quiet' || G.state === 'calib-peak') {
         rawN = clamp((G.dbS + 75) / 50, 0, 1); // 보정 중에는 대략적인 소리 크기만 표시
+      } else if (G.state === 'settle') {
+        rawN = clamp((G.dbS + 75) / 50, 0, 1);
+      } else if (G.calibrated && G.game === 'hiss') {
+        // 크게 내 보는 단계가 없으니 주변 소리(floor)보다 얼마나 큰지만 본다. 약 8dB 넘으면 소리 시작
+        rawN = clamp((G.dbS - G.floor - 4) / 30, 0, 1);
+        // 숨 쉬는 사이사이 조용할 때 주변 소리 크기를 천천히 다시 맞춘다
+        if (!G.rep && G.dbS < G.floor + 5) G.floor += (G.dbS - G.floor) * (1 - Math.exp(-dt * 0.8));
       } else if (G.calibrated) {
         const lo = G.floor + 6, hi = Math.max(G.peak - 3, lo + 8);
         rawN = clamp((G.dbS - lo) / (hi - lo), 0, 1);
@@ -511,7 +667,16 @@
 
     // 2) 상태
     G.t += dt;
-    if (G.state === 'calib-quiet') {
+    if (G.state === 'settle') {
+      // 마이크가 켜진 직후 1.2초: 주변 소리 크기만 잰다(사용자가 할 일은 없다)
+      if (G.t > 0.4) G.samples.push(G.dbS);
+      setMsg('마이크 준비 중…', '가득 마실 준비');
+      if (G.t >= 1.2) {
+        const s = G.samples.slice().sort((a, b) => a - b); G.floor = s[Math.floor(s.length / 2)] || -70;
+        G.calibrated = true; G.dbG = G.dbS;
+        if (G.practice) startPractice(); else startPlay();
+      }
+    } else if (G.state === 'calib-quiet') {
       G.samples.push(G.dbS);
       const left = Math.max(0, 2 - G.t);
       setMsg('① 조용히', `${Math.ceil(left)}`);
@@ -546,7 +711,17 @@
       lungs.style.setProperty('--fill', G.fill.toFixed(3));
       lungs.classList.toggle('full', G.fill > 0.985);
       lungs.querySelector('.lung-pct').textContent = `${Math.round(G.fill * 100)}%`;
-      el.area.querySelectorAll('.thirds i').forEach((c, i) => c.classList.toggle('on', G.fill >= (i + 1) / 3 - 0.02));
+      // 칸 3개와 멈춤 막대 2개: 지금 칸이 시간에 맞춰 차오르고, 다음에 시작될 칸은 테두리로 미리 알려 준다
+      const th = el.area.querySelector('.thirds');
+      th.classList.toggle('out', G.out);
+      Array.from(th.children).forEach((c, j) => {
+        const p = clamp(G.L - j, 0, 1);
+        c.style.setProperty('--p', p.toFixed(3));
+        if (j % 2 === 0) { c.classList.toggle('on', p > 0.55); c.classList.toggle('next', G.state === 'paced' && G.next === j / 2); }
+        else c.classList.toggle('run', p > 0.001 && p < 0.999);
+      });
+    } else if (G.game === 'hiss') {
+      drawHiss();
     } else if (G.game === 'balls') {
       const balls = el.area.querySelectorAll('.ball');
       balls.forEach((b, i) => {
@@ -561,19 +736,11 @@
       const z = el.area.querySelector('.zone'); if (z) z.classList.toggle('hit', inZ);
       const lungs = el.area.querySelector('.lungs');
       if (lungs) {
-        if (G.game === 'hiss') {
-          // 폐: 가득 찬 데서 시작해, 소리가 이어진 시간만큼 빠진다. 숨이 끝나면 다시 찬다(다시 마시기).
-          const target = G.rep ? clamp(1 - G.rep.on / goalNow(), 0, 1) : 1;
-          G.fill += (target - G.fill) * (1 - Math.exp(-dt * (target >= G.fill ? 2.5 : 12)));
-          lungs.classList.toggle('filling', !!G.rep && inZ);
-          lungs.classList.remove('full');
-        } else {
-          // 폐: 초록 칸 안에 머문 시간만큼 차오르고, 숨이 끝나면 천천히 빠진다
-          const target = G.rep ? clamp(G.rep.zone / g.fillGoal, 0, 1) : 0;
-          G.fill += (target - G.fill) * (1 - Math.exp(-dt * (target >= G.fill ? 12 : 1.6)));
-          lungs.classList.toggle('filling', !!G.rep && inZ);
-          lungs.classList.toggle('full', G.fill > 0.985);
-        }
+        // 폐: 초록 칸 안에 머문 시간만큼 차오르고, 숨이 끝나면 천천히 빠진다
+        const target = G.rep ? clamp(G.rep.zone / g.fillGoal, 0, 1) : 0;
+        G.fill += (target - G.fill) * (1 - Math.exp(-dt * (target >= G.fill ? 12 : 1.6)));
+        lungs.classList.toggle('filling', !!G.rep && inZ);
+        lungs.classList.toggle('full', G.fill > 0.985);
         lungs.style.setProperty('--fill', G.fill.toFixed(3));
         lungs.querySelector('.lung-pct').textContent = `${Math.round(G.fill * 100)}%`;
       }
@@ -611,12 +778,21 @@
   el.recPanel.addEventListener('click', (e) => {
     const c = e.target.closest('.rec-chip');
     if (!c || (G.state !== 'idle' && G.state !== 'result')) return; // 재는 중에는 바꾸지 않는다
+    if (c.dataset.speed || c.dataset.tap) {
+      const o = splitOpt();
+      if (c.dataset.speed) o.speed = c.dataset.speed; else o.tap = c.dataset.tap === '1';
+      rec.splitOpt = o; persist(); renderRecPanel();
+      return;
+    }
     G.kind = c.dataset.kind; renderRecPanel();
   });
   const press = (v) => { G.pressed = v; };
-  el.area.addEventListener('pointerdown', (e) => { if (G.demo) { e.preventDefault(); press(true); } });
+  el.area.addEventListener('pointerdown', (e) => { if (G.demo) { e.preventDefault(); press(true); } else tapPaced(); });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.area.addEventListener(ev, () => press(false)));
-  document.addEventListener('keydown', (e) => { if (G.demo && e.code === 'Space' && !el.game.hidden) { e.preventDefault(); press(true); } });
+  document.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || el.game.hidden) return;
+    if (G.demo) { e.preventDefault(); press(true); } else if (G.wait) { e.preventDefault(); tapPaced(); }
+  });
   document.addEventListener('keyup', (e) => { if (e.code === 'Space') press(false); });
 
   // 다른 탭으로 나가거나 앱이 가려지면 마이크를 즉시 끈다
