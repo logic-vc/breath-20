@@ -132,15 +132,25 @@
           <p class="game-title" id="gameTitle"></p>
           <div class="guide" id="gameGuide" hidden></div>
           <div class="game-play" id="gamePlay">
-          <div class="tube-area" id="tubeArea" aria-hidden="true"></div>
-          <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
-          <p class="game-msg" id="gameMsg" role="status" aria-live="polite"></p>
-          <p class="game-sub" id="gameSub"></p>
           <div class="rep-dots" id="repDots" aria-hidden="true"></div>
+          <div class="g-timer" id="gTimer" hidden aria-hidden="true"><b></b><span></span></div>
+          <div class="tube-area" id="tubeArea" aria-hidden="true"></div>
+          <div class="holdbar" id="holdBar" hidden aria-hidden="true"><u></u><b>2초</b></div>
+          <div class="meter" aria-hidden="true"><i id="meterFill"></i></div>
+          <div class="say" id="gameSay">
+            <div class="donut" id="gDonut" hidden aria-hidden="true"><b></b></div>
+            <div class="say-txt">
+              <p class="game-msg" id="gameMsg" role="status" aria-live="polite"></p>
+              <p class="game-sub" id="gameSub"></p>
+            </div>
+          </div>
+          <div class="flow" id="splitFlow" hidden aria-hidden="true"><div data-f="in"><b>마시기</b><span>코로 3번</span></div><div class="mid" data-f="hold"><b>멈춤</b><span>3초</span></div><div data-f="out"><b>내쉬기</b><span>입으로 3번</span></div></div>
           <div class="rec-panel" id="recPanel" hidden></div>
           </div>
+          <div class="result" id="gameResult" hidden></div>
           <button class="btn-primary" id="gameStart">시작</button>
           <button class="btn-text" id="demoToggle">마이크 없이 체험</button>
+          <button class="btn-text" id="resultBack" hidden>목록으로</button>
           <div class="rec-panel" id="recHist" hidden></div>
         </div>
       </div>
@@ -242,7 +252,7 @@
       <div class="panel about">
         <p><b>안전 안내</b> 느린 호흡과 숨 멈춤은 사람에 따라 어지러움을 줄 수 있어요. 불편하면 즉시 멈추고 평소대로 숨 쉬세요. 숨결은 의료 기기가 아니에요.</p>
         <p><b>프라이버시</b> 계정·서버·추적이 없어요. 모든 기록은 이 기기에만 저장돼요. 훈련의 마이크 소리는 녹음하지 않고 기기 안에서만 분석해요.</p>
-<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.13</p>
+<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.14</p>
       </div>
     </section>
   </main>

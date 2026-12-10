@@ -99,7 +99,24 @@
     ],
   };
 
-  /* ---------- 박자 신호음 (나눠 마시기용) ---------- */
+  /* ---------- 캐릭터 · 별 그림 (v2.14) ----------
+     호흡 화면의 '웃는 물' 얼굴을 떼어 낸 캐릭터. 몸 색은 CSS 변수 --body 로 바꾼다.
+     화면에는 심볼(<use>)로 쓰고, 선 그래프(canvas)에는 같은 그림을 이미지로 만들어 그린다. */
+  const BODY = (c) => `<path d="M60 6c8 0 10 6 20 10 19 8 32 26 32 48 0 29-23 50-52 50S8 93 8 64c0-22 13-40 32-48 10-4 12-10 20-10Z" fill="${c}"/><path d="M60 114c29 0 52-21 52-50 0-6-1-12-3-17 0 30-20 55-52 55-17 0-32-7-41-19 9 19 25 31 44 31Z" fill="rgba(27,31,42,.10)"/><ellipse cx="38" cy="34" rx="13" ry="7" fill="#fff" opacity=".55" transform="rotate(-28 38 34)"/>`;
+  const FACE_OK = '<ellipse cx="30" cy="76" rx="8" ry="5" fill="#F59A95" opacity=".7"/><ellipse cx="90" cy="76" rx="8" ry="5" fill="#F59A95" opacity=".7"/><ellipse cx="44" cy="60" rx="5.8" ry="10" fill="#1B1F2A"/><circle cx="46" cy="56" r="2" fill="#fff"/><ellipse cx="76" cy="60" rx="5.8" ry="10" fill="#1B1F2A"/><circle cx="78" cy="56" r="2" fill="#fff"/><path d="M47 80q13 12 26 0" fill="none" stroke="#1B1F2A" stroke-width="4.5" stroke-linecap="round"/>';
+  const FACE_WOW = '<ellipse cx="28" cy="74" rx="9" ry="5.500" fill="#F59A95" opacity=".85"/><ellipse cx="92" cy="74" rx="9" ry="5.500" fill="#F59A95" opacity=".85"/><path d="M36 60q8-11 16 0M68 60q8-11 16 0" fill="none" stroke="#1B1F2A" stroke-width="4.5" stroke-linecap="round"/><path d="M44 74h32c0 13-7 20-16 20s-16-7-16-20Z" fill="#1B1F2A"/><path d="M50 88c3-5 17-5 20 0-3 4-17 4-20 0Z" fill="#F59A95"/>';
+  document.body.insertAdjacentHTML('beforeend', `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="sg-mong" viewBox="0 0 120 120">${BODY('var(--body,#8DB8F5)')}${FACE_OK}</symbol>
+    <symbol id="sg-wow" viewBox="0 0 120 120">${BODY('var(--body,#8DB8F5)')}${FACE_WOW}</symbol>
+    <symbol id="sg-star" viewBox="0 0 24 24"><path d="M12 1.8l3 6.3 6.9 1-5 4.8 1.2 6.9L12 17.500 5.900 20.800l1.200-6.900-5-4.800 6.900-1z" stroke-linejoin="round" stroke-width="1.6"/></symbol>
+  </defs></svg>`);
+  // 캐릭터 한 마리. 감싸는 요소에 .wow 를 붙이면 신난 얼굴로 바뀐다
+  const MONG = '<svg class="sg-mong" viewBox="0 0 120 120" aria-hidden="true"><use class="f-ok" href="#sg-mong"/><use class="f-wow" href="#sg-wow"/></svg>';
+  const STAR = (on) => `<svg viewBox="0 0 24 24"${on ? ' class="on"' : ''}><use href="#sg-star"/></svg>`;
+  const mongImg = new Image();
+  mongImg.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120">${BODY('#F8B596')}${FACE_OK}</svg>`);
+
+  /* ---------- 박자 신호음 (나눠 마시기용) + 효과음 ---------- */
   const Tick = (() => {
     let ctx = null;
     return {
@@ -121,6 +138,12 @@
       },
     };
   })();
+  // 효과음은 마이크로 재는 동안에는 내지 않는다(측정에 섞인다). 한 회가 끝난 직후와 결과 화면에서만.
+  const notes = (list, gap = 0.1) => { Tick.init(); list.forEach((f, i) => setTimeout(() => Tick.play(f, 0.2), i * gap * 1000)); };
+  const Sfx = {
+    star() { notes([988, 1319], 0.09); },                               // 한 회 성공(⭐)
+    done(good) { notes(good ? [523, 659, 784, 1047] : [523, 659], 0.11); }, // 5회를 다 마쳤을 때
+  };
   let wake = null;
   const keepAwake = (on) => {
     try {
@@ -170,6 +193,8 @@
     back: $('#gameBack'), bestBalls: $('#bestBalls'), bestSteady: $('#bestSteady'), bestSplit: $('#bestSplit'),
     guide: $('#gameGuide'), play: $('#gamePlay'), help: $('#gameHelp'),
     bestHiss: $('#bestHiss'), bestPulse: $('#bestPulse'), bestRecord: $('#bestRecord'), recPanel: $('#recPanel'),
+    view: $('#view-train'), result: $('#gameResult'), back2: $('#resultBack'), timer: $('#gTimer'), donut: $('#gDonut'),
+    say: $('#gameSay'), holdbar: $('#holdBar'), flow: $('#splitFlow'),
   };
 
   /* ---------- 상태 ---------- */
@@ -232,27 +257,28 @@
     el.area.classList.toggle('rec', G.game === 'record');
     renderRecPanel();
     if (G.game === 'split') {
-      const cuts = '<span class="cut" style="bottom:33.3%"></span><span class="cut" style="bottom:66.6%"></span>';
-      const l = document.createElement('div'); l.className = 'lungs';
-      l.innerHTML = `<span class="trachea"></span><span class="lobe l"><i></i>${cuts}</span><span class="lobe r"><i></i>${cuts}</span><b class="lung-pct">0%</b>`;
-      el.area.appendChild(l);
-      // 칸 3개 + 칸 사이 '잠깐 멈춤' 막대 2개. 아래에서 위로 차오르고, 내쉴 때는 위에서부터 빠진다
-      const t = document.createElement('div'); t.className = 'thirds';
-      t.innerHTML = '<i>1</i><u></u><i>2</i><u></u><i>3</i>';
-      el.area.appendChild(t);
+      // 고리 3조각(모금) + 조각 사이 '잠깐 멈춤' 짧은 호 2개 + 가운데에서 부푸는 캐릭터.
+      // 조각은 오른쪽 위(1) → 아래(2) → 왼쪽 위(3) 순서로 차오르고, 내쉴 때는 3번부터 빠진다
+      const arc = (cls, rot, len) => `<circle class="${cls}" r="120" pathLength="360" stroke-dasharray="${len} 360" transform="rotate(${rot})"/>`;
+      const s = document.createElement('div'); s.className = 'stage';
+      s.innerHTML = `<svg class="ring" viewBox="0 0 300 300"><g transform="translate(150 150)">${
+        [0, 1, 2].map((i) => arc('seg-bg', -78 + i * 120, 96)).join('')}${[0, 1].map((i) => arc('gap-bg', 25 + i * 120, 10)).join('')}${
+        [0, 1, 2].map((i) => arc('seg', -78 + i * 120, 0)).join('')}${[0, 1].map((i) => arc('gap-f', 25 + i * 120, 0)).join('')
+      }</g></svg><div class="s-hero">${MONG}</div><span class="num" style="left:84.7%;top:30%">1</span><span class="num" style="left:50%;top:90%">2</span><span class="num" style="left:15.3%;top:30%">3</span>`;
+      el.area.appendChild(s);
     } else if (isGraph()) {
       const c = document.createElement('canvas'); c.className = 'hiss-graph';
       el.area.appendChild(c);
       G.graph = null;
     } else if (G.game === 'balls') {
-      GAMES.balls.labels.forEach((lb) => {
+      GAMES.balls.labels.forEach((lb, i) => {
         const c = document.createElement('div'); c.className = 'chamber';
-        c.innerHTML = `<span class="tag">${lb}</span><span class="ball"></span>`;
+        c.innerHTML = `${i === 2 ? '<span class="goal"></span>' : ''}<span class="wind"></span><span class="tag">${lb}</span><span class="ball">${MONG}</span>`;
         el.area.appendChild(c);
       });
     } else if (G.game === 'pulse' || G.game === 'record') {
       const c = document.createElement('div'); c.className = 'chamber wide';
-      c.innerHTML = '<span class="ball"></span>';
+      c.innerHTML = `<span class="wind"></span><span class="ball">${MONG}</span>`;
       el.area.appendChild(c);
       if (G.game === 'pulse') { const p = document.createElement('div'); p.className = 'pips'; el.area.appendChild(p); buildPips(); }
     } else {
@@ -274,7 +300,7 @@
     p.innerHTML = Array.from({ length: goalNow() }, () => '<i></i>').join('');
   }
 
-  function setMsg(m, s = '', big = false) { el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big); }
+  function setMsg(m, s = '', big = false) { el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big); el.msg.classList.toggle('long', m.length > 11); }
   function setPill(mode) {
     el.pill.classList.toggle('live', mode === 'live'); el.pill.classList.toggle('demo', mode === 'demo');
     el.pillText.textContent = mode === 'live' ? '마이크 켜짐' : mode === 'demo' ? '체험' : '대기';
@@ -287,7 +313,29 @@
   }
 
   /* ---------- 방법 안내 ---------- */
+  function hideResult() {
+    el.result.hidden = true; el.result.innerHTML = ''; el.back2.hidden = true; el.game.classList.remove('show-result');
+  }
+  /* 결과 화면 (모든 훈련 공통). o = { k: 큰 숫자의 이름, v: 큰 숫자, unit, bars: 회차별 막대, stats: 아래 두 칸,
+     stars: 별 개수(없으면 null), ribbon: '최고 기록!' 같은 리본 글자 } */
+  const CONF = [[8, '#FFC83D', 0], [24, '#fff', -1.1], [40, '#F97F34', -2.2], [60, '#FFC83D', -0.6], [76, '#F8B596', -1.8], [92, '#fff', -2.8]]
+    .map(([x, c, d]) => `<i class="conf" style="left:${x}%;background:${c};animation-delay:${d}s"></i>`).join('');
+  function showResult(o) {
+    const good = !!o.ribbon || o.stars == null || o.stars >= 3;
+    const bars = o.bars && o.bars.length
+      ? `<div class="bars">${o.bars.map((b) => `<i${b.lo ? ' class="lo"' : ''} style="height:${Math.round(clamp(b.h, 0, 1) * 100)}%" data-v="${b.label}"></i>`).join('')}</div>` : '';
+    el.result.innerHTML = `<span class="rays"></span>${good ? CONF : ''}${o.ribbon ? `<span class="ribbon">${o.ribbon}</span>` : ''}`
+      + `<div class="cheer${good ? ' wow' : ''}">${MONG}</div>`
+      + (o.stars == null ? '' : `<div class="bigstars">${Array.from({ length: REPS }, (_, i) => STAR(i < o.stars)).join('')}</div>`)
+      + `<div class="card"><p class="k">${o.k}</p><p class="v">${o.v}<small>${o.unit || ''}</small></p>${bars}`
+      + `<div class="rstat">${o.stats.map(([v, lb]) => `<div><b>${v}</b>${lb}</div>`).join('')}</div></div>`;
+    el.guide.hidden = true; el.play.hidden = true; el.result.hidden = false; el.back2.hidden = false; el.game.classList.add('show-result');
+    el.start.textContent = '한 번 더'; el.start.disabled = false; el.demo.hidden = true;
+    Sfx.done(good);
+  }
+
   function showGuide(on) {
+    hideResult();
     el.guide.hidden = !on; el.play.hidden = on;
     if (on) {
       el.guide.innerHTML = GUIDES[G.game].map((s, i) =>
@@ -354,7 +402,10 @@
         rec.split = { plays: ((rec.split && rec.split.plays) || 0) + 1 }; persist();
         if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
         setMsg(`${REPS}회 완료`, '');
-        el.start.textContent = '다시 하기'; el.start.disabled = false; renderRecPanel();
+        renderRecPanel();
+        const sp = SPEEDS[splitOpt().speed];
+        showResult({ k: '끝까지 했어요', v: REPS, unit: '회 완료', stars: null, ribbon: rec.split.plays === 1 ? '첫 완료!' : '',
+          stats: [[sp.label, '속도'], [`${rec.split.plays}번`, '지금까지 완료']] });
         return;
       }
       if (splitOpt().tap) { G.wait = true; return; }
@@ -382,11 +433,19 @@
     else if (p.ph === 'hold') setMsg('멈춤', `${Math.ceil(p.left)} · 곧 입으로 내쉬기`);
     else if (p.gap) setMsg('잠깐 멈춤', `다음 ${p.k + 2}번째`);
     else setMsg(p.ph === 'in' ? '코로 마시기' : '입으로 내쉬기', `${p.k + 1} / 3`);
+    // 아래 띠: 마시기 → 멈춤 → 내쉬기 중 지금 어디인지
+    Array.from(el.flow.children).forEach((c) => {
+      const f = c.dataset.f, on = f === p.ph;
+      c.classList.toggle('on', on);
+      const txt = f === 'hold' ? (on ? `${Math.ceil(p.left)}초` : `${GAMES.split.hold}초`) : on ? `${p.k + 1} / 3` : f === 'in' ? '코로 3번' : '입으로 3번';
+      const s = c.lastChild; if (s.textContent !== txt) s.textContent = txt;
+    });
   }
 
   function openGame(game) {
     G.game = game; G.demo = false; G.state = 'idle'; G.reps = []; G.rep = null; G.calibrated = false; G.practice = false; G.fill = 0;
-    el.menu.hidden = true; el.game.hidden = false;
+    el.menu.hidden = true; el.game.hidden = false; el.view.classList.add('in-game');
+    el.game.dataset.game = game; el.game.dataset.tone = isExhale() ? 'warm' : 'cool';
     el.title.textContent = GAMES[game].title;
     el.game.classList.toggle('no-mic', game === 'split');
     buildTubes(); renderDots(); setPill('off');
@@ -397,7 +456,7 @@
   function closeGame() {
     cancelAnimationFrame(G.raf); Mic.stop(); stopPaced();
     G.state = 'idle'; G.pressed = false; G.demoN = 0;
-    el.game.hidden = true; el.menu.hidden = false; renderBest(); setPill('off');
+    el.game.hidden = true; el.menu.hidden = false; el.view.classList.remove('in-game'); hideResult(); renderBest(); setPill('off');
   }
 
   async function begin(demo, practice) {
@@ -462,15 +521,14 @@
         // 처음 1.5초(맨 앞 0.3초는 소리가 올라오는 중이라 뺀다)의 평균이 기준선
         if (r.t >= g.baseFrom) { r.sum += G.dbG; r.cnt += 1; }
         if (r.t >= g.baseT && r.cnt) r.base = r.sum / r.cnt;
-        setMsg('기준 잡는 중', hs ? `${r.on.toFixed(1)} / ${goal}초 · 그 세기 그대로` : '그 세기 그대로');
+        setMsg('기준 잡는 중', '그 세기 그대로');
       } else {
         const d = G.dbG - r.base, inB = Math.abs(d) <= g.band;
         if (d > -2 * g.band) r.onG = r.t; // 소리가 꺼지며 뚝 떨어지는 꼬리는 그래프·점수에서 뺀다
         if (!faded) { r.allT += dt; if (inB) r.inT += dt; }
-        const pct = Math.round((r.inT / Math.max(r.allT, 0.2)) * 100);
+        r.pctNow = Math.round((r.inT / Math.max(r.allT, 0.2)) * 100); // 화면 표시용(초·일정도는 큰 숫자와 고리로 따로 보여 준다)
         const done = hs ? r.on >= goal : r.inT >= g.fillGoal;
-        setMsg(inB ? (done ? '좋아요, 끝까지!' : '그대로!') : d < 0 ? '조금 더 세게 ↑' : '조금 약하게 ↓',
-          hs ? `${r.on.toFixed(1)} / ${goal}초 · 일정도 ${pct}%` : `띠 안 ${Math.min(r.inT, g.fillGoal).toFixed(1)} / ${g.fillGoal}초 · 일정도 ${pct}%`);
+        setMsg(inB ? (done ? '좋아요, 끝까지!' : '그대로!') : d < 0 ? '조금 더 세게 ↑' : '조금 약하게 ↓', '일정도 · 초록 길 안에 머문 시간');
       }
     } else if (G.game === 'pulse') {
       if (!r.up && n > g.on) { r.up = true; r.count += 1; G.lastCount = r.count; } else if (r.up && n < g.off) r.up = false;
@@ -481,7 +539,7 @@
       const up = g.thresholds.filter((t) => n > t).length;
       r.peakBalls = Math.max(r.peakBalls, up);
       if (n > g.thresholds[2]) { r.run += dt; r.hold = Math.max(r.hold, r.run); } else r.run = 0;
-      setMsg(up === 3 ? '그대로!' : up > 0 ? `공 ${up}개` : '더 세게', up === 3 ? `${r.run.toFixed(1)} / ${g.holdGoal}초` : '더 세게 ↑');
+      setMsg(up === 3 ? '그대로!' : up > 0 ? `${up}개 떴어요` : '더 세게', up === 3 ? `${r.run.toFixed(1)} / ${g.holdGoal}초` : '더 세게 ↑');
     }
     G.lowT = n < 0.08 || faded ? G.lowT + dt : 0;
     if (G.lowT > (G.game === 'pulse' ? 1.0 : 0.6)) finishRep();
@@ -511,6 +569,7 @@
     G.reps.push(res); renderDots();
     if (navigator.vibrate) navigator.vibrate(res.star ? [40, 60, 40] : 30);
     if (G.reps.length >= repsN()) return finishGame();
+    if (res.star) Sfx.star(); // 이 뒤 1.8초 이상은 소리를 재지 않는 숨 고르기 시간이라 측정에 섞이지 않는다
     if (G.game === 'record') setMsg(`${res.secs.toFixed(1)}초`, '숨 고르기');
     else if (G.game === 'hiss') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.secs.toFixed(1)}초${res.pct != null ? ` · 일정도 ${res.pct}%` : ''} · 숨 고르기`);
     else if (G.game === 'pulse') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.count}번 · 숨 고르기`);
@@ -521,6 +580,10 @@
   function finishGame() {
     G.state = 'result';
     const stars = G.reps.filter((x) => x.star).length;
+    // 결과 화면에 쓸 것들. 리본: 예전 기록이 있었고 그걸 넘었으면 '최고 기록!', 처음이면 '첫 기록!'
+    let R = null;
+    const ribbon = (had, beat) => (!had ? '첫 기록!' : beat ? '최고 기록!' : '');
+    const pctBars = () => G.reps.map((x) => ({ h: (x.pct || 0) / 100, label: x.pct != null ? x.pct : '–', lo: !x.star }));
     if (G.game === 'hiss') {
       const bestSecs = Math.max(...G.reps.map((x) => x.secs));
       // 일정도 = 기준선 띠 안에 머문 시간의 비율. 너무 짧아 기준선을 못 잡은 회차는 평균에서 뺀다
@@ -530,26 +593,41 @@
       rec.hiss = { bestStars: Math.max(cur.bestStars, stars), bestSecs: Math.max(cur.bestSecs, bestSecs), plays: cur.plays + 1 };
       if (avg != null) rec.hiss.bestPct = Math.max(cur.bestPct || 0, avg); else if (cur.bestPct != null) rec.hiss.bestPct = cur.bestPct;
       setMsg(avg != null ? `일정도 ${avg}%` : `⭐ ${stars} / ${REPS}`, avg != null ? `띠 안에 머문 시간 · ⭐ ${stars} / ${REPS} · 가장 길게 ${bestSecs.toFixed(1)}초` : `가장 길게 ${bestSecs.toFixed(1)}초`);
+      R = avg != null
+        ? { k: '일정도', v: avg, unit: '%', bars: pctBars(), ribbon: ribbon(cur.bestPct != null, avg > cur.bestPct),
+          stats: [[`${bestSecs.toFixed(1)}초`, '가장 길게'], [`${rec.hiss.bestPct}%`, '내 최고 일정도']] }
+        : { k: '가장 길게', v: bestSecs.toFixed(1), unit: '초', ribbon: ribbon(cur.plays > 0, bestSecs > cur.bestSecs),
+          bars: G.reps.map((x) => ({ h: x.secs / Math.max(bestSecs, 1), label: x.secs.toFixed(1), lo: !x.star })),
+          stats: [[`${stars} / ${REPS}`, '별'], [`${rec.hiss.bestSecs.toFixed(1)}초`, '내 최고']] };
     } else if (G.game === 'pulse') {
       const bestCount = Math.max(...G.reps.map((x) => x.count));
       const cur = rec.pulse || { bestStars: 0, bestCount: 0, plays: 0 };
       rec.pulse = { bestStars: Math.max(cur.bestStars, stars), bestCount: Math.max(cur.bestCount, bestCount), plays: cur.plays + 1 };
       setMsg(`⭐ ${stars} / ${REPS}`, `한 숨에 가장 많이 ${bestCount}번`);
+      R = { k: '한 숨에 가장 많이', v: bestCount, unit: '번', ribbon: ribbon(cur.plays > 0, bestCount > cur.bestCount),
+        bars: G.reps.map((x) => ({ h: x.count / Math.max(bestCount, 1), label: x.count, lo: !x.star })),
+        stats: [[`${stars} / ${REPS}`, '별'], [`${rec.pulse.bestCount}번`, '내 최고']] };
     } else if (G.game === 'record') {
       // 날짜별로 그날 가장 긴 기록 하나만 남긴다. 평가·기준치는 보여 주지 않는다.
       const secs = Math.round(Math.max(...G.reps.map((x) => x.secs)) * 10) / 10;
       rec.record = rec.record || {};
       const list = rec.record[G.kind] = rec.record[G.kind] || [];
-      const d = todayKey(), last = list[list.length - 1];
+      const d = todayKey(), last = list[list.length - 1], before = recBest(G.kind);
       if (last && last.d === d) last.s = Math.max(last.s, secs); else list.push({ d, s: secs });
       if (list.length > 90) list.splice(0, list.length - 90);
       setMsg(`오늘 ${KINDS[G.kind]} ${secs.toFixed(1)}초`, `내 최고 ${recBest(G.kind).toFixed(1)}초`);
       renderRecPanel();
+      R = { k: `오늘 ${KINDS[G.kind]} 가장 길게`, v: secs.toFixed(1), unit: '초', stars: null, ribbon: ribbon(before > 0, secs > before),
+        bars: G.reps.map((x) => ({ h: x.secs / Math.max(secs, 1), label: x.secs.toFixed(1) })),
+        stats: [[`${recBest(G.kind).toFixed(1)}초`, '내 최고'], [`${list.length}일`, '기록한 날']] };
     } else if (G.game === 'balls') {
       const bestHold = Math.max(...G.reps.map((x) => x.hold));
       const cur = rec.balls || { bestStars: 0, bestHold: 0, plays: 0 };
       rec.balls = { bestStars: Math.max(cur.bestStars, stars), bestHold: Math.max(cur.bestHold, bestHold), plays: cur.plays + 1 };
       setMsg(`⭐ ${stars} / ${REPS}`, `공 3개 최장 ${bestHold.toFixed(1)}초`);
+      R = { k: '셋 다 띄우고 버틴 시간', v: bestHold.toFixed(1), unit: '초', ribbon: ribbon(cur.plays > 0, bestHold > cur.bestHold),
+        bars: G.reps.map((x) => ({ h: x.hold / Math.max(bestHold, GAMES.balls.holdGoal), label: x.hold.toFixed(1), lo: !x.star })),
+        stats: [[`${stars} / ${REPS}`, '별'], [`${rec.balls.bestHold.toFixed(1)}초`, '내 최고']] };
     } else {
       const bestZone = Math.max(...G.reps.map((x) => x.zone));
       const scored = G.reps.filter((x) => x.pct != null);
@@ -557,9 +635,14 @@
       const cur = rec.steady || { bestStars: 0, bestZone: 0, bestPct: 0, plays: 0 };
       rec.steady = { bestStars: Math.max(cur.bestStars, stars), bestZone: Math.max(cur.bestZone, bestZone), bestPct: Math.max(cur.bestPct || 0, avg || 0), plays: cur.plays + 1 };
       setMsg(avg != null ? `일정도 ${avg}%` : `⭐ ${stars} / ${REPS}`, avg != null ? `띠 안에 머문 시간 · ⭐ ${stars} / ${REPS}` : '');
+      R = avg != null
+        ? { k: '일정도', v: avg, unit: '%', bars: pctBars(), ribbon: ribbon(cur.plays > 0, avg > (cur.bestPct || 0)),
+          stats: [[`${bestZone.toFixed(1)}초`, '초록 길 안 최장'], [`${rec.steady.bestPct}%`, '내 최고 일정도']] }
+        : { k: '별', v: stars, unit: ` / ${REPS}`, ribbon: '', stats: [[`${bestZone.toFixed(1)}초`, '초록 길 안 최장'], [`${rec.steady.bestStars}개`, '내 최고 별']] };
     }
     persist(); Mic.stop(); setPill('off');
-    el.start.textContent = '다시 하기'; el.start.disabled = false; el.demo.hidden = false;
+    if (R.stars === undefined) R.stars = stars;
+    showResult(R);
   }
 
   /* ---------- 스— 길게 내쉬기: 일정도 점수와 실시간 선 그래프 ---------- */
@@ -576,7 +659,9 @@
     }
     return all >= 1 ? Math.round((inB / all) * 100) : null;
   }
-  const HC = { ok: '#3BB273', warn: '#F9701E', bad: '#E5484D', pre: '#8A93A6', ink: '#1B1F2A' };
+  // 선 색: 띠 안 초록 / 벗어나면 연한 주황 / 많이 벗어나면 진한 주황(혼나는 느낌의 빨강은 쓰지 않는다)
+  const HC = { ok: '#3BB273', warn: '#F7A654', bad: '#E8622A', pre: '#B7C0CF', ink: '#1B1F2A' };
+  const rrect = (c, x, y, w, h, r) => { c.beginPath(); if (c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); };
   function drawHiss() {
     const cv = el.area.querySelector('.hiss-graph'); if (!cv) return;
     const g = GAMES[G.game], dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
@@ -592,22 +677,27 @@
     const Y = (db) => clamp(mid - (db - center) * unit, 4, H - 4);
     // 허용 띠와 기준선
     const has = r && r.base != null;
-    c.fillStyle = has ? 'rgba(59,178,115,.16)' : 'rgba(27,31,42,.045)';
-    c.fillRect(padL, mid - g.band * unit, plotW, g.band * 2 * unit);
-    c.setLineDash([5, 5]); c.lineWidth = 1.5; c.strokeStyle = has ? 'rgba(40,140,90,.7)' : 'rgba(27,31,42,.18)';
-    [-1, 1].forEach((s) => { c.beginPath(); c.moveTo(padL, mid + s * g.band * unit); c.lineTo(padL + plotW, mid + s * g.band * unit); c.stroke(); });
-    // 목표 시간 세로선
-    if (goal) { c.strokeStyle = 'rgba(27,31,42,.35)'; c.beginPath(); c.moveTo(X(goal), 6); c.lineTo(X(goal), H - 6); c.stroke(); }
+    // 허용 띠 = 둥근 '초록 길'. 가운데 점선이 기준선
+    c.fillStyle = has ? '#DDF3E6' : 'rgba(27,31,42,.05)';
+    rrect(c, 0, mid - g.band * unit, W, g.band * 2 * unit, 20); c.fill();
+    c.setLineDash([2, 12]); c.lineCap = 'round'; c.lineWidth = 3; c.strokeStyle = '#fff';
+    c.beginPath(); c.moveTo(padL, mid); c.lineTo(padL + plotW, mid); c.stroke();
     c.setLineDash([]);
-    c.fillStyle = 'rgba(27,31,42,.55)'; c.font = '700 12px Pretendard, "Noto Sans KR", sans-serif'; c.textAlign = 'right';
-    if (goal) c.fillText(`${goal}초`, X(goal) - 5, 18);
+    c.font = '800 11.5px Pretendard, "Noto Sans KR", sans-serif';
+    // 목표 시간 = 깃발
+    if (goal) {
+      const gx = X(goal);
+      c.strokeStyle = HC.ink; c.lineWidth = 3; c.beginPath(); c.moveTo(gx, 14); c.lineTo(gx, H - 10); c.stroke();
+      c.fillStyle = '#F97F34'; c.beginPath(); c.moveTo(gx, 14); c.lineTo(gx - 36, 14); c.lineTo(gx - 28, 25); c.lineTo(gx - 36, 36); c.lineTo(gx, 36); c.closePath(); c.fill();
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(`${goal}초`, gx - 15, 29);
+    }
     if (!r || r.pts.length < 4) return;
     // 기준을 잡는 구간 표시
-    c.fillStyle = 'rgba(27,31,42,.06)'; c.fillRect(padL, 0, X(g.baseT) - padL, H);
-    c.fillStyle = 'rgba(27,31,42,.55)'; c.textAlign = 'left'; c.fillText('기준', padL + 6, 18);
+    c.fillStyle = 'rgba(27,31,42,.05)'; rrect(c, 0, 0, X(g.baseT), H, 18); c.fill();
+    c.fillStyle = 'rgba(27,31,42,.5)'; c.textAlign = 'center'; c.fillText('기준', X(g.baseT) / 2, 20);
     const tEnd = r.base != null && G.rep !== r ? Math.min(r.on, r.onG || r.on) - 0.05 : r.on + 0.05; // 끝난 뒤에는 소리가 꺼지는 꼬리를 그리지 않는다
     // 선: 띠 안 초록, 벗어나면 주황, 많이 벗어나면(띠의 2배) 빨강. 기준선이 잡히기 전은 회색
-    c.lineWidth = 3.5; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round';
     const colorAt = (t, db) => {
       if (r.base == null || t < g.baseT) return HC.pre;
       const d = Math.abs(db - r.base);
@@ -625,10 +715,11 @@
       c.lineTo(X(r.pts[i]), Y(r.pts[i + 1]));
     }
     if (col) c.stroke();
-    // 지금 위치 점(내쉬는 중일 때만)
+    // 지금 위치(소리 내는 중일 때만): 선 끝에 캐릭터. 그림이 아직 안 준비됐으면 점으로
     if (G.rep === r) {
-      c.fillStyle = col || HC.pre; c.beginPath(); c.arc(X(r.pts[last]), Y(r.pts[last + 1]), 6, 0, Math.PI * 2); c.fill();
-      c.strokeStyle = '#fff'; c.lineWidth = 2; c.stroke();
+      const hx = clamp(X(r.pts[last]), 20, W - 20), hy = clamp(Y(r.pts[last + 1]), 20, H - 20);
+      if (mongImg.complete && mongImg.naturalWidth) c.drawImage(mongImg, hx - 19, hy - 19, 38, 38);
+      else { c.fillStyle = col || HC.pre; c.beginPath(); c.arc(hx, hy, 7, 0, Math.PI * 2); c.fill(); }
     }
   }
 
@@ -709,32 +800,64 @@
 
     // 3) 그리기
     const g = GAMES[G.game];
+    // 공통: 버튼 모양(진행 중이면 흰 '그만하기'), 큰 초 표시, 일정도 고리, 버티기 막대, 아래 띠
+    if (el.game.dataset.state !== G.state) el.game.dataset.state = G.state;
+    const live = G.state === 'play' || G.state === 'practice', rp = G.rep;
+    const showT = live && (isGraph() || G.game === 'record');
+    if (el.timer.hidden === showT) el.timer.hidden = !showT;
+    if (showT) {
+      const st = G.game === 'steady';
+      const tv = (!rp ? 0 : st ? Math.min(rp.inT || 0, g.fillGoal) : rp.on).toFixed(1);
+      const tu = st ? `/ ${g.fillGoal}초` : G.game === 'hiss' ? `/ ${rp && rp.goal ? rp.goal : goalNow()}초` : '초';
+      const b = el.timer.firstChild, u = el.timer.lastChild;
+      if (b.textContent !== tv) b.textContent = tv;
+      if (u.textContent !== tu) u.textContent = tu;
+    }
+    const showD = live && isGraph() && !!rp && rp.base != null;
+    if (el.donut.hidden === showD) { el.donut.hidden = !showD; el.say.classList.toggle('has-donut', showD); }
+    if (showD) {
+      const pv = String(rp.pctNow || 0);
+      if (el.donut.dataset.v !== pv) { el.donut.dataset.v = pv; el.donut.style.setProperty('--pct', pv); el.donut.firstChild.innerHTML = `${pv}<small>%</small>`; }
+    }
+    const showH = G.game === 'balls' && live;
+    if (el.holdbar.hidden === showH) el.holdbar.hidden = !showH;
+    if (showH) {
+      const hp = clamp((rp ? rp.run : 0) / g.holdGoal, 0, 1);
+      el.holdbar.style.setProperty('--p', hp.toFixed(3)); el.holdbar.classList.toggle('full', hp >= 1);
+    }
+    const showF = G.game === 'split' && G.state === 'paced';
+    if (el.flow.hidden === showF) el.flow.hidden = !showF;
+
     if (G.game === 'split') {
-      const lungs = el.area.querySelector('.lungs');
-      lungs.style.setProperty('--fill', G.fill.toFixed(3));
-      lungs.classList.toggle('full', G.fill > 0.985);
-      lungs.querySelector('.lung-pct').textContent = `${Math.round(G.fill * 100)}%`;
-      // 칸 3개와 멈춤 막대 2개: 지금 칸이 시간에 맞춰 차오르고, 다음에 시작될 칸은 테두리로 미리 알려 준다
-      const th = el.area.querySelector('.thirds');
-      th.classList.toggle('out', G.out);
-      Array.from(th.children).forEach((c, j) => {
-        const p = clamp(G.L - j, 0, 1);
-        c.style.setProperty('--p', p.toFixed(3));
-        if (j % 2 === 0) { c.classList.toggle('on', p > 0.55); c.classList.toggle('next', G.state === 'paced' && G.next === j / 2); }
-        else c.classList.toggle('run', p > 0.001 && p < 0.999);
-      });
+      // 고리 3조각과 멈춤 호 2개: 지금 조각이 시간에 맞춰 차오르고, 다음에 시작될 번호는 테두리로 미리 알려 준다
+      const stg = el.area.querySelector('.stage');
+      stg.style.setProperty('--fill', G.fill.toFixed(3));
+      stg.classList.toggle('full', G.fill > 0.985 && !G.out);
+      stg.classList.toggle('out', G.out);
+      stg.querySelector('.s-hero').classList.toggle('wow', G.fill > 0.985 && !G.out);
+      const segs = stg.querySelectorAll('.seg'), gaps = stg.querySelectorAll('.gap-f'), nums = stg.querySelectorAll('.num');
+      for (let j = 0; j < 5; j++) {
+        const p = clamp(G.L - j, 0, 1), c = j % 2 === 0 ? segs[j / 2] : gaps[(j - 1) / 2];
+        c.setAttribute('stroke-dasharray', `${(p * (j % 2 === 0 ? 96 : 10)).toFixed(2)} 360`);
+        c.style.opacity = p > 0.004 ? 1 : 0;
+        if (j % 2 === 0) { nums[j / 2].classList.toggle('on', p > 0.55); nums[j / 2].classList.toggle('next', G.state === 'paced' && G.next === j / 2); }
+      }
     } else if (isGraph()) {
       drawHiss();
     } else if (G.game === 'balls') {
-      const balls = el.area.querySelectorAll('.ball');
+      const balls = el.area.querySelectorAll('.ball'), winds = el.area.querySelectorAll('.wind');
       balls.forEach((b, i) => {
         const target = G.state === 'calib-quiet' || G.state === 'calib-peak' ? 0 : (G.n > g.thresholds[i] ? 1 : 0);
         G.pos[i] += (target - G.pos[i]) * (1 - Math.exp(-dt * 9));
         b.style.setProperty('--y', G.pos[i].toFixed(3));
+        b.classList.toggle('up', G.pos[i] > 0.5); b.classList.toggle('wow', G.pos[i] > 0.85);
+        winds[i].style.setProperty('--w', live ? clamp(G.n * 1.6, 0, 1).toFixed(2) : '0'); // 마이크 맞추는 동안에는 바람을 그리지 않는다
       });
     } else {
       G.ballPos += (G.n - G.ballPos) * (1 - Math.exp(-dt * (G.game === 'pulse' ? 30 : 16)));
       const ball = el.area.querySelector('.ball'); ball.style.setProperty('--y', G.ballPos.toFixed(3));
+      ball.classList.toggle('wow', G.ballPos > 0.5);
+      const wd = el.area.querySelector('.wind'); if (wd) wd.style.setProperty('--w', clamp(G.n * 1.6, 0, 1).toFixed(2));
       const zn = g.zone || [0, 1], inZ = G.n >= zn[0] && G.n <= zn[1];
       const z = el.area.querySelector('.zone'); if (z) z.classList.toggle('hit', inZ);
       const lungs = el.area.querySelector('.lungs');
@@ -771,8 +894,9 @@
     if (isPaced()) { markSeen(); startPaced(); return; }
     const seen = guideOpen(), practice = seen && G.game !== 'record';
     if (seen) markSeen();
-    begin(false, practice);
+    begin(el.game.classList.contains('show-result') && G.demo, practice); // 결과 화면의 '한 번 더'는 방금 한 방식(마이크/체험) 그대로
   });
+  el.back2.addEventListener('click', closeGame);
   el.demo.addEventListener('click', () => {
     const seen = guideOpen(), practice = seen && G.game !== 'record';
     if (seen) markSeen();
