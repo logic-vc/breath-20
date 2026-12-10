@@ -28,13 +28,16 @@
   const REPS = 5;
   const GAMES = {
     balls: { title: '공 띄우기', thresholds: [0.25, 0.5, 0.8], labels: ['약', '중', '강'], holdGoal: 2 },
-    steady: { title: '일정하게 마시기', zone: [0.38, 0.62], fillGoal: 4 },
+    // v2.13: 스— 길게 내쉬기와 같은 방식(선 그래프 + 기준선 띠). 들숨 소리는 날숨보다 작고 더 흔들려서
+    //   lo(시작 감지: 주변 소리 + lo + 3.6dB)는 낮게, band(띠 폭)는 넓게, fade(끝났다고 보는 낙폭)는 작게 잡았다.
+    //   별은 띠 안에 머문 시간이 fillGoal초 이상일 때. tMax = 그래프 가로 길이(초)
+    steady: { title: '일정하게 마시기', fillGoal: 3, baseFrom: 0.3, baseT: 1.5, band: 5, span: 14, lo: 2.5, fade: 9, tMax: 7 },
     // 마이크 없이 박자에 맞춰 따라 하는 훈련. step=한 번에 걸리는 시간(움직임 move + 잠깐 쉼), 단위 초
     // 한 회 = (준비/숨 고르기) → 3·2·1 → 마시기 3번 → 멈춤 → 내쉬기 3번. 한 모금 시간은 SPEEDS에서 고른다 (v2.12)
     split: { title: '3번 나눠 마시고 내쉬기', hold: 3, rest: 2.5, count: 3 },
     // 내쉬기 훈련 (v2.10). goals = 회차별 목표(스—는 초, 끊어 내쉬기는 번)
     // v2.12: 크게/조용히 맞추기 없이, 처음 baseT초의 평균 세기를 기준선으로 잡고 ±band(dB) 띠 안에 머문 시간을 잰다
-    hiss: { title: '스— 길게 내쉬기', goals: [8, 10, 12, 14, 16], baseFrom: 0.3, baseT: 1.5, band: 4, span: 12 },
+    hiss: { title: '스— 길게 내쉬기', goals: [8, 10, 12, 14, 16], baseFrom: 0.3, baseT: 1.5, band: 4, span: 12, lo: 4, fade: 12 },
     pulse: { title: '끊어 내쉬기', goals: [4, 6, 8, 10, 12], on: 0.3, off: 0.16 },
     record: { title: '내 기록 재기', reps: 3 },
   };
@@ -49,6 +52,7 @@
     return { speed: SPEEDS[o.speed] ? o.speed : 'normal', tap: !!o.tap };
   };
   const isPaced = () => G.game === 'split';
+  const isGraph = () => G.game === 'hiss' || G.game === 'steady'; // 선 그래프로 하는 훈련
   const isExhale = () => G.game === 'hiss' || G.game === 'pulse' || G.game === 'record';
   const repsN = () => (G.game && GAMES[G.game].reps) || REPS;
   const goalNow = () => {
@@ -69,8 +73,8 @@
     ],
     steady: [
       { art: PHONE, text: '폰을 입 앞 <b>한 뼘</b>에' },
-      { art: '<div class="g-art g-zone"><u></u><i></i></div>', text: '<em>스—</em>입술을 좁혀 소리 나게 마셔서 공을 <b>초록 칸</b>에' },
-      { art: '<div class="g-art g-lungs"><span class="lobe l"><i></i></span><span class="lobe r"><i></i></span></div>', text: '칸 안에 있는 동안 <b>폐가 차요</b>. 가득 채우면 ⭐' },
+      { art: '<div class="g-art g-line"><u></u><i></i></div>', text: '<em>스—</em>입술을 좁혀 소리 나게, 처음 <b>세기 그대로</b> 마시기' },
+      { art: '<div class="g-art g-hold"><b>3초</b></div>', text: '선이 <b>초록 띠</b> 안에 <b>3초</b> 머물면 ⭐' },
     ],
     split: [
       { art: '<div class="g-art g-hold"><b>3·2·1</b></div>', text: '<b>3·2·1</b>을 세고 시작해요. 칸이 차오르는 동안 마시기' },
@@ -211,7 +215,7 @@
   function renderBest() {
     const b = rec.balls, s = rec.steady;
     el.bestBalls.textContent = b ? `최고 ⭐ ${b.bestStars}/${REPS} · ${b.bestHold.toFixed(1)}초` : '';
-    el.bestSteady.textContent = s ? `최고 ⭐ ${s.bestStars}/${REPS} · 안정도 ${s.bestPct}%` : '';
+    el.bestSteady.textContent = s ? `최고 ⭐ ${s.bestStars}/${REPS} · 일정도 ${s.bestPct}%` : '';
     el.bestSplit.textContent = rec.split ? `${rec.split.plays}번 완료` : '';
     const h = rec.hiss, p = rec.pulse, ba = recBest('a'), bs = recBest('s');
     el.bestHiss.textContent = h ? `최고 ⭐ ${h.bestStars}/${REPS} · ${h.bestSecs.toFixed(1)}초${h.bestPct != null ? ` · 일정도 ${h.bestPct}%` : ''}` : '';
@@ -221,8 +225,8 @@
 
   function buildTubes() {
     el.area.innerHTML = '';
-    el.area.classList.toggle('steady', G.game === 'steady');
-    el.area.classList.toggle('graph', G.game === 'hiss');
+    el.area.classList.toggle('steady', false);
+    el.area.classList.toggle('graph', isGraph());
     el.area.classList.toggle('split', G.game === 'split');
     el.area.classList.toggle('solo', G.game === 'pulse' || G.game === 'record');
     el.area.classList.toggle('rec', G.game === 'record');
@@ -236,7 +240,7 @@
       const t = document.createElement('div'); t.className = 'thirds';
       t.innerHTML = '<i>1</i><u></u><i>2</i><u></u><i>3</i>';
       el.area.appendChild(t);
-    } else if (G.game === 'hiss') {
+    } else if (isGraph()) {
       const c = document.createElement('canvas'); c.className = 'hiss-graph';
       el.area.appendChild(c);
       G.graph = null;
@@ -292,7 +296,7 @@
     }
   }
   const IDLE = {
-    balls: '슈웁— 세게 당기기', steady: '스— 초록 칸에 맞추기', split: '코로 3번 · 멈춤 · 입으로 3번',
+    balls: '슈웁— 세게 당기기', steady: '스— 선을 초록 띠 안에', split: '코로 3번 · 멈춤 · 입으로 3번',
     hiss: '스— 선을 초록 띠 안에', pulse: '스 · 스 · 스 끊어 내쉬기', record: '가장 길게 소리 내기',
   };
   const guideOpen = () => !el.guide.hidden;
@@ -402,7 +406,7 @@
     el.start.disabled = true; el.demo.hidden = true;
     if (demo) {
       setPill('demo'); G.calibrated = true; G.t = 0; G.state = 'ready';
-      setMsg('준비', G.game === 'hiss' ? '그래프를 길게 누르면 스— 소리를 내는 거예요' : '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
+      setMsg('준비', isGraph() ? '그래프를 길게 누르면 스— 소리를 내는 거예요' : '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
       return;
     }
     try {
@@ -414,13 +418,13 @@
       return;
     }
     // 스— 길게 내쉬기는 크게/조용히 맞추기를 하지 않는다. 주변 소리만 1초 남짓 듣고 바로 시작한다
-    setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = G.game === 'hiss' ? 'settle' : 'calib-quiet';
+    setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = isGraph() ? 'settle' : 'calib-quiet';
   }
 
   function startPractice() {
     G.state = 'practice'; G.t = 0; G.rep = null; G.lowT = 0; G.highT = 0;
     el.start.textContent = '그만하기'; el.start.disabled = false;
-    setMsg('연습 1회', G.game === 'balls' ? '입술을 좁혀 슈웁— 세게' : G.game === 'hiss' ? '가득 마시고 스— 길게' : G.game === 'pulse' ? '가득 마시고 스 · 스 · 스' : '입술을 좁혀 스— 초록 칸에');
+    setMsg('연습 1회', G.game === 'balls' ? '입술을 좁혀 슈웁— 세게' : G.game === 'hiss' ? '가득 마시고 스— 길게' : G.game === 'pulse' ? '가득 마시고 스 · 스 · 스' : '입술을 좁혀 스— 고르게 마시기');
     buildPips();
   }
   function startPlay() {
@@ -433,7 +437,7 @@
       : G.game === 'hiss' ? `가득 마시고 스— ${goalNow()}초`
       : G.game === 'pulse' ? `가득 마시고 스 · 스 · 스 ${goalNow()}번`
       : G.game === 'record' ? `가득 마시고 ${KINDS[G.kind]} 최대한 길게`
-      : '스— 초록 칸에';
+      : '스— 같은 세기로 마시기';
     setMsg(`${G.reps.length + 1} / ${repsN()}`, sub);
     G.lastCount = 0; buildPips();
   }
@@ -447,24 +451,26 @@
       return;
     }
     const r = G.rep; r.t += dt; r.maxN = Math.max(r.maxN, n);
-    // 스— 길게: 기준선보다 한참(12dB) 작아지면 소리가 끝난 것으로 본다
-    const faded = G.game === 'hiss' && r.base != null && G.dbG < r.base - 12;
+    // 그래프 훈련: 기준선보다 한참(fade dB) 작아지면 소리가 끝난 것으로 본다
+    const faded = isGraph() && r.base != null && G.dbG < r.base - g.fade;
     if (n >= 0.08 && !faded) r.on = r.t; // 소리가 이어진 시간(끝의 조용한 구간은 빼고 잰다)
-    if (G.game === 'hiss') {
-      const goal = goalNow();
+    if (isGraph()) {
+      const goal = goalNow(), hs = G.game === 'hiss';
       if (!r.pts) { r.pts = []; r.sum = 0; r.cnt = 0; r.base = null; r.inT = 0; r.allT = 0; G.graph = r; r.goal = goal; }
       r.pts.push(r.t, G.dbG);
       if (r.base == null) {
         // 처음 1.5초(맨 앞 0.3초는 소리가 올라오는 중이라 뺀다)의 평균이 기준선
         if (r.t >= g.baseFrom) { r.sum += G.dbG; r.cnt += 1; }
         if (r.t >= g.baseT && r.cnt) r.base = r.sum / r.cnt;
-        setMsg('기준 잡는 중', `${r.on.toFixed(1)} / ${goal}초 · 그 세기 그대로`);
+        setMsg('기준 잡는 중', hs ? `${r.on.toFixed(1)} / ${goal}초 · 그 세기 그대로` : '그 세기 그대로');
       } else {
         const d = G.dbG - r.base, inB = Math.abs(d) <= g.band;
         if (d > -2 * g.band) r.onG = r.t; // 소리가 꺼지며 뚝 떨어지는 꼬리는 그래프·점수에서 뺀다
         if (!faded) { r.allT += dt; if (inB) r.inT += dt; }
         const pct = Math.round((r.inT / Math.max(r.allT, 0.2)) * 100);
-        setMsg(inB ? (r.on >= goal ? '좋아요, 끝까지!' : '그대로!') : d < 0 ? '조금 더 세게 ↑' : '조금 약하게 ↓', `${r.on.toFixed(1)} / ${goal}초 · 일정도 ${pct}%`);
+        const done = hs ? r.on >= goal : r.inT >= g.fillGoal;
+        setMsg(inB ? (done ? '좋아요, 끝까지!' : '그대로!') : d < 0 ? '조금 더 세게 ↑' : '조금 약하게 ↓',
+          hs ? `${r.on.toFixed(1)} / ${goal}초 · 일정도 ${pct}%` : `띠 안 ${Math.min(r.inT, g.fillGoal).toFixed(1)} / ${g.fillGoal}초 · 일정도 ${pct}%`);
       }
     } else if (G.game === 'pulse') {
       if (!r.up && n > g.on) { r.up = true; r.count += 1; G.lastCount = r.count; } else if (r.up && n < g.off) r.up = false;
@@ -476,11 +482,6 @@
       r.peakBalls = Math.max(r.peakBalls, up);
       if (n > g.thresholds[2]) { r.run += dt; r.hold = Math.max(r.hold, r.run); } else r.run = 0;
       setMsg(up === 3 ? '그대로!' : up > 0 ? `공 ${up}개` : '더 세게', up === 3 ? `${r.run.toFixed(1)} / ${g.holdGoal}초` : '더 세게 ↑');
-    } else {
-      const inZ = n >= g.zone[0] && n <= g.zone[1];
-      if (inZ) { r.zone += dt; r.run += dt; r.best = Math.max(r.best, r.run); } else r.run = 0;
-      const pct = Math.round(clamp(r.zone / g.fillGoal, 0, 1) * 100);
-      setMsg(pct >= 100 ? '가득!' : inZ ? '그대로!' : n < g.zone[0] ? '더 세게 ↑' : '약하게 ↓', `${pct}%`);
     }
     G.lowT = n < 0.08 || faded ? G.lowT + dt : 0;
     if (G.lowT > (G.game === 'pulse' ? 1.0 : 0.6)) finishRep();
@@ -490,7 +491,7 @@
     const r = G.rep; G.rep = null; G.highT = 0; G.lowT = 0;
     if (!r || (G.game === 'pulse' ? r.count < 2 : r.t < 1.2)) { if (G.graph === r) G.graph = null; if (G.state === 'play') idleMsg(); return; } // 짧은 잡음은 무시
     const g = GAMES[G.game];
-    if (G.game === 'hiss') r.pct = hissPct(r);
+    if (isGraph()) r.pct = hissPct(r);
     const res = G.game === 'balls'
       ? { star: r.hold >= g.holdGoal, hold: r.hold, peakBalls: r.peakBalls, t: r.t }
       : G.game === 'hiss'
@@ -499,11 +500,11 @@
           ? { star: r.count >= goalNow(), count: r.count }
           : G.game === 'record'
             ? { star: false, secs: r.on }
-            : { star: r.zone >= g.fillGoal, zone: r.zone, pct: Math.round(clamp(r.zone / Math.max(r.t - 0.5, 0.5), 0, 1) * 100), t: r.t };
+            : { star: (r.inT || 0) >= g.fillGoal, zone: r.inT || 0, pct: r.pct, t: r.t };
     if (G.state === 'practice') {
       // 연습은 기록하지 않는다. 결과만 알려 주고 본 훈련으로.
-      const ok = G.game === 'balls' ? res.peakBalls > 0 : G.game === 'hiss' ? res.secs > 2 : G.game === 'pulse' ? res.count >= 2 : res.zone > 0.5;
-      setMsg(ok ? '좋아요!' : '입술을 좁혀 소리 나게', G.game === 'hiss' && res.pct != null ? `일정도 ${res.pct}% · 이제 ${REPS}회 시작` : `이제 ${REPS}회 시작`);
+      const ok = G.game === 'balls' ? res.peakBalls > 0 : G.game === 'hiss' ? res.secs > 2 : G.game === 'pulse' ? res.count >= 2 : res.t > 2;
+      setMsg(ok ? '좋아요!' : '입술을 좁혀 소리 나게', isGraph() && res.pct != null ? `일정도 ${res.pct}% · 이제 ${REPS}회 시작` : `이제 ${REPS}회 시작`);
       G.cool = 2.2; G.afterCool = startPlay;
       return;
     }
@@ -513,7 +514,7 @@
     if (G.game === 'record') setMsg(`${res.secs.toFixed(1)}초`, '숨 고르기');
     else if (G.game === 'hiss') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.secs.toFixed(1)}초${res.pct != null ? ` · 일정도 ${res.pct}%` : ''} · 숨 고르기`);
     else if (G.game === 'pulse') setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.count}번 · 숨 고르기`);
-    else setMsg(res.star ? '⭐ 성공' : '한 번 더', '숨 고르기');
+    else setMsg(res.star ? '⭐ 성공' : '한 번 더', `${res.pct != null ? `일정도 ${res.pct}% · ` : ''}숨 고르기`);
     G.cool = isExhale() ? 3 : 1.8; G.afterCool = idleMsg;
   }
 
@@ -551,10 +552,11 @@
       setMsg(`⭐ ${stars} / ${REPS}`, `공 3개 최장 ${bestHold.toFixed(1)}초`);
     } else {
       const bestZone = Math.max(...G.reps.map((x) => x.zone));
-      const avg = Math.round(G.reps.reduce((a, x) => a + x.pct, 0) / G.reps.length);
+      const scored = G.reps.filter((x) => x.pct != null);
+      const avg = scored.length ? Math.round(scored.reduce((a, x) => a + x.pct, 0) / scored.length) : null;
       const cur = rec.steady || { bestStars: 0, bestZone: 0, bestPct: 0, plays: 0 };
-      rec.steady = { bestStars: Math.max(cur.bestStars, stars), bestZone: Math.max(cur.bestZone, bestZone), bestPct: Math.max(cur.bestPct, avg), plays: cur.plays + 1 };
-      setMsg(`⭐ ${stars} / ${REPS}`, `안정도 ${avg}%`);
+      rec.steady = { bestStars: Math.max(cur.bestStars, stars), bestZone: Math.max(cur.bestZone, bestZone), bestPct: Math.max(cur.bestPct || 0, avg || 0), plays: cur.plays + 1 };
+      setMsg(avg != null ? `일정도 ${avg}%` : `⭐ ${stars} / ${REPS}`, avg != null ? `띠 안에 머문 시간 · ⭐ ${stars} / ${REPS}` : '');
     }
     persist(); Mic.stop(); setPill('off');
     el.start.textContent = '다시 하기'; el.start.disabled = false; el.demo.hidden = false;
@@ -563,7 +565,7 @@
   /* ---------- 스— 길게 내쉬기: 일정도 점수와 실시간 선 그래프 ---------- */
   // 기준선이 잡힌 뒤부터 소리가 끝나기 직전까지, 띠(기준선 ±band dB) 안에 있던 시간의 비율(%)
   function hissPct(r) {
-    const g = GAMES.hiss;
+    const g = GAMES[G.game];
     if (!r.pts || r.base == null) return null;
     const end = Math.min(r.on, r.onG || r.on) - 0.15; // 소리가 꺼지는 꼬리는 점수에서 뺀다
     let all = 0, inB = 0;
@@ -577,13 +579,13 @@
   const HC = { ok: '#3BB273', warn: '#F9701E', bad: '#E5484D', pre: '#8A93A6', ink: '#1B1F2A' };
   function drawHiss() {
     const cv = el.area.querySelector('.hiss-graph'); if (!cv) return;
-    const g = GAMES.hiss, dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+    const g = GAMES[G.game], dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
     if (!W || !H) return;
     if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-    const r = G.graph, goal = r ? r.goal : goalNow();
+    const r = G.graph, goal = g.goals ? (r ? r.goal : goalNow()) : 0;
     const padL = 10, padR = 10, plotW = W - padL - padR, mid = H / 2, unit = (H / 2 - 12) / g.span; // 1dB가 몇 px인지
-    const tMax = Math.max(goal * 1.12, r ? r.t : 0);
+    const tMax = Math.max(goal ? goal * 1.12 : g.tMax, r ? r.t : 0);
     const X = (t) => padL + (t / tMax) * plotW;
     // 기준선이 아직 없으면 지금까지의 평균을 가운데로 삼아 그린다(1.5초 뒤에 기준선으로 고정)
     const center = !r ? 0 : r.base != null ? r.base : r.cnt ? r.sum / r.cnt : r.pts[1];
@@ -595,10 +597,10 @@
     c.setLineDash([5, 5]); c.lineWidth = 1.5; c.strokeStyle = has ? 'rgba(40,140,90,.7)' : 'rgba(27,31,42,.18)';
     [-1, 1].forEach((s) => { c.beginPath(); c.moveTo(padL, mid + s * g.band * unit); c.lineTo(padL + plotW, mid + s * g.band * unit); c.stroke(); });
     // 목표 시간 세로선
-    c.strokeStyle = 'rgba(27,31,42,.35)'; c.beginPath(); c.moveTo(X(goal), 6); c.lineTo(X(goal), H - 6); c.stroke();
+    if (goal) { c.strokeStyle = 'rgba(27,31,42,.35)'; c.beginPath(); c.moveTo(X(goal), 6); c.lineTo(X(goal), H - 6); c.stroke(); }
     c.setLineDash([]);
     c.fillStyle = 'rgba(27,31,42,.55)'; c.font = '700 12px Pretendard, "Noto Sans KR", sans-serif'; c.textAlign = 'right';
-    c.fillText(`${goal}초`, X(goal) - 5, 18);
+    if (goal) c.fillText(`${goal}초`, X(goal) - 5, 18);
     if (!r || r.pts.length < 4) return;
     // 기준을 잡는 구간 표시
     c.fillStyle = 'rgba(27,31,42,.06)'; c.fillRect(padL, 0, X(g.baseT) - padL, H);
@@ -639,11 +641,11 @@
     let rawN = 0;
     if (G.demo) {
       // 누를수록 서서히 차오름. 끊어 내쉬기는 톡톡 눌러야 해서 빠르게, 스—는 초록 칸 근처까지만.
-      const top = G.game === 'hiss' ? 0.58 : 1, rate = G.game === 'pulse' ? 16 : G.pressed ? (isExhale() ? 5 : 1.8) : 5;
+      const top = isGraph() ? 0.58 : 1, rate = G.game === 'pulse' ? 16 : G.pressed ? (isExhale() || isGraph() ? 5 : 1.8) : 5;
       G.demoN += ((G.pressed ? top : 0) - G.demoN) * (1 - Math.exp(-dt * rate));
       rawN = G.demoN;
       // 체험: 누르는 동안 살짝 흔들리는 가짜 소리 크기를 그래프에 그린다
-      if (G.game === 'hiss') G.dbG = -56 + G.demoN * 52 + Math.sin(now / 230) * 1.6 + Math.sin(now / 1700) * 3.2;
+      if (isGraph()) G.dbG = -56 + G.demoN * 52 + Math.sin(now / 230) * 1.6 + Math.sin(now / 1700) * 3.2;
     } else if (Mic.active()) {
       const db = Mic.read();
       G.dbG += (db - G.dbG) * (1 - Math.exp(-dt * 10)); // 그래프용: 오르내림을 같은 빠르기로 따라간다
@@ -652,11 +654,12 @@
         rawN = clamp((G.dbS + 75) / 50, 0, 1); // 보정 중에는 대략적인 소리 크기만 표시
       } else if (G.state === 'settle') {
         rawN = clamp((G.dbS + 75) / 50, 0, 1);
-      } else if (G.calibrated && G.game === 'hiss') {
-        // 크게 내 보는 단계가 없으니 주변 소리(floor)보다 얼마나 큰지만 본다. 약 8dB 넘으면 소리 시작
-        rawN = clamp((G.dbS - G.floor - 4) / 30, 0, 1);
+      } else if (G.calibrated && isGraph()) {
+        // 크게 내 보는 단계가 없으니 주변 소리(floor)보다 얼마나 큰지만 본다. 날숨 약 8dB, 들숨 약 6dB 넘으면 소리 시작
+        const lo = GAMES[G.game].lo;
+        rawN = clamp((G.dbS - G.floor - lo) / 30, 0, 1);
         // 숨 쉬는 사이사이 조용할 때 주변 소리 크기를 천천히 다시 맞춘다
-        if (!G.rep && G.dbS < G.floor + 5) G.floor += (G.dbS - G.floor) * (1 - Math.exp(-dt * 0.8));
+        if (!G.rep && G.dbS < G.floor + lo + 1) G.floor += (G.dbS - G.floor) * (1 - Math.exp(-dt * 0.8));
       } else if (G.calibrated) {
         const lo = G.floor + 6, hi = Math.max(G.peak - 3, lo + 8);
         rawN = clamp((G.dbS - lo) / (hi - lo), 0, 1);
@@ -720,7 +723,7 @@
         if (j % 2 === 0) { c.classList.toggle('on', p > 0.55); c.classList.toggle('next', G.state === 'paced' && G.next === j / 2); }
         else c.classList.toggle('run', p > 0.001 && p < 0.999);
       });
-    } else if (G.game === 'hiss') {
+    } else if (isGraph()) {
       drawHiss();
     } else if (G.game === 'balls') {
       const balls = el.area.querySelectorAll('.ball');
