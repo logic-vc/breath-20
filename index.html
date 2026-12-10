@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>숨결 — 호흡 훈련</title>
+  <title>숨결 — 호흡 훈련 트레이너</title>
   <meta name="description" content="길게 마시고 길게 내쉬는 호흡 훈련. 6초부터 40초까지 6단계. 오프라인, 계정 없이.">
   <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,7 +69,7 @@
     <section class="view view-breathe" id="view-breathe" aria-label="호흡 훈련">
       <div class="hero" aria-hidden="true">
         <div class="hero-text">
-          <b id="heroTitle">Lv.1</b>
+          <div class="hero-top"><b id="heroTitle">Lv.1</b><em id="heroTag">입문</em></div>
           <div class="rh">
             <span><svg viewBox="0 0 24 24"><path d="M4 19 20 5M11 5h9v9" /></svg><b id="rhIn">6</b><i>마시기</i></span>
             <span><svg viewBox="0 0 24 24"><path d="M4 12h16" /></svg><b id="rhHold">2</b><i>멈춤</i></span>
@@ -242,7 +242,7 @@
       <div class="panel about">
         <p><b>안전 안내</b> 느린 호흡과 숨 멈춤은 사람에 따라 어지러움을 줄 수 있어요. 불편하면 즉시 멈추고 평소대로 숨 쉬세요. 숨결은 의료 기기가 아니에요.</p>
         <p><b>프라이버시</b> 계정·서버·추적이 없어요. 모든 기록은 이 기기에만 저장돼요. 훈련의 마이크 소리는 녹음하지 않고 기기 안에서만 분석해요.</p>
-<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.10</p>
+<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.11</p>
       </div>
     </section>
   </main>
@@ -284,12 +284,18 @@
     <div class="summary-stats" id="summaryStats"></div>
     <div class="delta" id="summaryDelta" hidden></div>
     <div class="levelup" id="levelUp" hidden></div>
+    <div class="rest-tip" id="summaryTip" hidden>
+      <b>힘들거나 어지러웠다면</b>
+      <p>잠깐 멈추고 평소처럼 숨 쉬며 쉬었다가 다시 해도 돼요. 호흡 연습 중에 살짝 어지러운 건 흔한 일이고, 쉬면 보통 금방 가라앉아요.</p>
+      <p class="rest-tip-end">쉬어도 계속되면 연습을 멈추고 전문가와 상담하세요.</p>
+    </div>
     <button class="btn-primary" id="summaryDone">완료</button>
   </div>
 
   <div class="sheet" id="onboardSheet" role="dialog" aria-modal="true" aria-labelledby="onboardTitle" hidden>
     <div class="summary-orb" aria-hidden="true"></div>
-    <h3 id="onboardTitle">숨결 호흡 훈련</h3>
+    <h3 id="onboardTitle">숨결</h3>
+    <p class="welcome-kind">호흡 훈련 트레이너</p>
     <p class="welcome-sub">길게 마시고, 길게 내쉬기</p>
     <ul class="usp">
       <li><i class="dot mint"></i><div><b>소리로 안내</b><span>눈을 감아도 신호음이 순서를 알려 줘요</span></div></li>

@@ -16,13 +16,16 @@
      상수
      ------------------------------------------------------------------ */
   const RHYTHMS = [
-    { id: 'r1', name: 'Lv.1', inhale: 6,  hold: 2, exhale: 6 },
-    { id: 'r2', name: 'Lv.2', inhale: 10, hold: 2, exhale: 10 },
-    { id: 'r3', name: 'Lv.3', inhale: 15, hold: 3, exhale: 15 },
-    { id: 'r4', name: 'Lv.4', inhale: 20, hold: 3, exhale: 20 },
-    { id: 'r5', name: 'Lv.5', inhale: 30, hold: 3, exhale: 30 },
-    { id: 'r6', name: 'Lv.6', inhale: 40, hold: 3, exhale: 40 },
+    { id: 'r1', name: 'Lv.1', tag: '입문',   inhale: 6,  hold: 2, exhale: 6 },
+    { id: 'r2', name: 'Lv.2', tag: '초보',   inhale: 10, hold: 2, exhale: 10 },
+    { id: 'r3', name: 'Lv.3', tag: '중급',   inhale: 15, hold: 3, exhale: 15 },
+    { id: 'r4', name: 'Lv.4', tag: '중상급', inhale: 20, hold: 3, exhale: 20 },
+    { id: 'r5', name: 'Lv.5', tag: '고급',   inhale: 30, hold: 3, exhale: 30 },
+    { id: 'r6', name: 'Lv.6', tag: '최상급', inhale: 40, hold: 3, exhale: 40 },
   ];
+  // 가끔 띄우는 안내 (매번 아님): 처음 한 번, 그 뒤 3번에 한 번, '힘들었다'를 골랐거나 중간에 멈췄을 때
+  const TIP_KEY = 'sumgyeol.tip.n';
+  const TIP_EVERY = 3;
   const CYCLE_OPTIONS = [1, 3, 5, 10];
   // 훈련 뒤 난이도 체크 (1 쉬웠다 · 2 적당했다 · 3 힘들었다)
   const MOODS = [
@@ -36,6 +39,7 @@
   const LEGACY_KEY = 'breathingExerciseHistory';
   const LVL_MIN = 0.22, LVL_MAX = 0.70; // 물 높이(화면 대비): 숨을 내쉬었을 때 ↔ 들이쉬었을 때
 
+  const tipCount = () => { try { return Number(localStorage.getItem(TIP_KEY)) || 0; } catch (e) { return 0; } };
   const rhythmById = (id) => RHYTHMS.find((r) => r.id === id) || RHYTHMS[0];
   const cycleLen = (r) => r.inhale + r.hold + r.exhale;
   const rhythmLabel = (r) => `${r.inhale}·${r.hold}·${r.exhale}`;
@@ -397,7 +401,9 @@
   }
 
   function run() {
-    $('#sessionNote').textContent = '숨이 버거우면 언제든 평소대로 쉬어도 괜찮아요';
+    $('#sessionNote').textContent = tipCount() % TIP_EVERY === 0
+      ? '어지러우면 잠깐 멈추고, 평소처럼 숨 쉬며 쉬었다가 다시 해요'
+      : '숨이 버거우면 언제든 평소대로 쉬어도 괜찮아요';
     S.mode = 'running';
     S.start = performance.now();
     S.raf = requestAnimationFrame(tick);
@@ -606,6 +612,11 @@
           <div><b>${Records.streak()}</b><span>연속 일</span></div>`;
         $('#summaryDelta').hidden = true;
 
+        // 쉬어 가기 안내: 매번 말고 가끔
+        const n = tipCount();
+        try { localStorage.setItem(TIP_KEY, String(n + 1)); } catch (e) { /* 저장 못 해도 안내는 보여 준다 */ }
+        $('#summaryTip').hidden = !(n % TIP_EVERY === 0 || rec.effort === 3 || !full);
+
         // 다음 단계 추천: '쉬웠다' 2번, 또는 3번 완주(이번이 '힘들었다'면 제외)
         const lu = $('#levelUp'); pendingLevel = null;
         const i = RHYTHMS.findIndex((x) => x.id === rec.r);
@@ -647,6 +658,7 @@
     el.cyclePicker.innerHTML = CYCLE_OPTIONS.map((n) =>
       `<button class="pill" role="radio" aria-checked="${n === S.cycles}" data-n="${n}">${n}회</button>`).join('');
     el.heroTitle.textContent = S.rhythm.name;
+    $('#heroTag').textContent = S.rhythm.tag;
     $('#rhIn').textContent = S.rhythm.inhale; $('#rhHold').textContent = S.rhythm.hold; $('#rhOut').textContent = S.rhythm.exhale;
     el.heroMeta.textContent = fmtDuration(cycleLen(S.rhythm) * S.cycles);
   }
