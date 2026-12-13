@@ -137,15 +137,22 @@
         stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
         });
-        const AC = window.AudioContext || window.webkitAudioContext;
-        ctx = new AC();
-        if (ctx.state === 'suspended') await ctx.resume();
-        const src = ctx.createMediaStreamSource(stream);
-        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; // 낮은 웅웅거림 제거
-        const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
-        analyser = ctx.createAnalyser(); analyser.fftSize = 1024;
-        buf = new Float32Array(analyser.fftSize);
-        src.connect(hp); hp.connect(lp); lp.connect(analyser); // 스피커로는 연결하지 않음(하울링 방지)
+        try {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          ctx = new AC();
+          if (ctx.state === 'suspended') await ctx.resume();
+          const src = ctx.createMediaStreamSource(stream);
+          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; // 낮은 웅웅거림 제거
+          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+          const an = ctx.createAnalyser(); an.fftSize = 1024;
+          buf = new Float32Array(an.fftSize);
+          src.connect(hp); hp.connect(lp); lp.connect(an); // 스피커로는 연결하지 않음(하울링 방지)
+          analyser = an;
+        } catch (e) {
+          // 마이크는 얻었는데 소리 장치를 켜다 실패: 마이크를 쥔 채로 남지 않게 놓고 오류를 그대로 알린다
+          Mic.stop();
+          throw e;
+        }
       },
       read() {
         analyser.getFloatTimeDomainData(buf);
@@ -183,6 +190,7 @@
     kind: 'a', lastCount: 0,
     lead: 0, wait: false, L: 0, out: false, next: -1, // 나눠 마시기: 준비 시간, 탭 기다림, 칸 높이(0~5), 내쉬는 중, 다음 칸
     dbG: -100, graph: null,                           // 스— 길게: 그래프용 소리 크기(dB), 그리는 중인 그래프
+    micT: 9, micMax: -200,                            // 마이크가 켜진 뒤 지난 시간, 그동안 들어온 가장 큰 값(무음 확인용)
     raf: 0, last: 0,
   };
 
@@ -274,7 +282,32 @@
     p.innerHTML = Array.from({ length: goalNow() }, () => '<i></i>').join('');
   }
 
-  function setMsg(m, s = '', big = false) { el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big); }
+  function setMsg(m, s = '', big = false, help = false) {
+    el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big);
+    el.sub.classList.toggle('help', help); // help: 여러 줄 안내(마이크가 안 될 때 푸는 순서)
+  }
+
+  /* ---------- 마이크가 안 될 때 안내 ---------- */
+  // 앱(크롬이 띄운 화면)에서는 한 번 거부하면 다시 묻지 않는다. 그래서 폰 설정에서 켜는 길을 알려 준다.
+  function micHelp(e) {
+    const n = (e && e.name) || '';
+    if (n === 'NotAllowedError' || n === 'SecurityError') {
+      return ['마이크가 막혀 있어요',
+        '① 폰 설정 > 애플리케이션 > Chrome(또는 쓰는 브라우저) > 권한 > 마이크 허용\n② 크롬 설정 > 사이트 설정 > 마이크에서 이 주소 허용\n③ 돌아와서 다시 시도'];
+    }
+    if (n === 'NotReadableError' || n === 'AbortError') return ['다른 앱이 마이크를 쓰고 있어요', '통화·녹음 앱을 닫고 다시 시도해 주세요'];
+    if (n === 'NotFoundError' || n === 'OverconstrainedError') return ['마이크를 찾지 못했어요', '이어폰·블루투스 연결을 확인하고 다시 시도해 주세요'];
+    return ['마이크를 켜지 못했어요', '다시 시도하거나 아래 체험을 눌러 보세요'];
+  }
+  // 마이크가 켜진 뒤 2초 동안 들어온 값이 바닥(-130dB 아래 = 완전 무음)이면 폰이 마이크를 막고 있는 것으로 본다.
+  // 조용한 방이라도 진짜 마이크는 이보다 훨씬 큰 잡음을 낸다. 판정 기준(맞추기·별)과는 상관없는 값이다.
+  const SILENT_SECS = 2, SILENT_DB = -130;
+  function micSilent() {
+    Mic.stop(); G.state = 'idle'; G.reps = []; G.rep = null; G.graph = null; setPill('off'); renderDots();
+    idleScreen(); el.start.textContent = '다시 시도';
+    setMsg('소리가 전혀 들어오지 않아요',
+      '① 화면 위를 쓸어내려 빠른 설정의 "마이크 접근"이 켜져 있는지 확인\n② 통화 중이거나 다른 앱이 마이크를 쓰고 있지 않은지 확인\n③ 다시 시도', false, true);
+  }
   function setPill(mode) {
     el.pill.classList.toggle('live', mode === 'live'); el.pill.classList.toggle('demo', mode === 'demo');
     el.pillText.textContent = mode === 'live' ? '마이크 켜짐' : mode === 'demo' ? '체험' : '대기';
@@ -414,9 +447,11 @@
       await Mic.start();
     } catch (e) {
       setPill('off'); el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
-      setMsg('마이크를 쓸 수 없어요', '마이크를 허용하거나 아래 체험을 눌러 보세요');
+      const [m, s] = micHelp(e);
+      setMsg(m, s, false, true);
       return;
     }
+    G.micT = 0; G.micMax = -200;
     // 스— 길게 내쉬기는 크게/조용히 맞추기를 하지 않는다. 주변 소리만 1초 남짓 듣고 바로 시작한다
     setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = isGraph() ? 'settle' : 'calib-quiet';
   }
@@ -648,6 +683,10 @@
       if (isGraph()) G.dbG = -56 + G.demoN * 52 + Math.sin(now / 230) * 1.6 + Math.sin(now / 1700) * 3.2;
     } else if (Mic.active()) {
       const db = Mic.read();
+      if (G.micT < SILENT_SECS) {
+        G.micT += dt; G.micMax = Math.max(G.micMax, db);
+        if (G.micT >= SILENT_SECS && G.micMax < SILENT_DB) micSilent();
+      }
       G.dbG += (db - G.dbG) * (1 - Math.exp(-dt * 10)); // 그래프용: 오르내림을 같은 빠르기로 따라간다
       G.dbS += (db - G.dbS) * (1 - Math.exp(-dt * (db > G.dbS ? 40 : G.game === 'pulse' ? 18 : 7))); // 끊어 내쉬기는 소리가 빨리 떨어져야 셀 수 있다
       if (G.state === 'calib-quiet' || G.state === 'calib-peak') {

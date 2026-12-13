@@ -320,6 +320,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .meter i { display: block; height: 100%; width: 0; border-radius: 6px; background: linear-gradient(90deg, var(--blue), var(--orange)); }
 .game-msg { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; min-height: 1.5em; }
 .game-sub { font-size: 13.5px; color: var(--ink-2); min-height: 1.4em; font-variant-numeric: tabular-nums; }
+.game-sub.help { white-space: pre-line; text-align: left; line-height: 1.55; max-width: 320px; word-break: keep-all; }
 .rep-dots { display: flex; gap: 8px; }
 .rep-dots i { width: 13px; height: 13px; border-radius: 50%; background: #fff; border: 1.5px solid var(--line-2); }
 .rep-dots i.cur { border-color: var(--ink); }
