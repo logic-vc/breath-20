@@ -132,25 +132,32 @@
   /* ---------- 마이크 입력 ---------- */
   const Mic = (() => {
     let ctx = null, stream = null, analyser = null, buf = null;
+    let gen = 0; // 요청 번호. 새로 요청하거나 끄면 올라가서, 늦게 도착한 옛 요청을 가려낸다
+    const stale = () => Object.assign(new Error('stale'), { stale: true });
     return {
       async start() {
-        stream = await navigator.mediaDevices.getUserMedia({
+        const my = ++gen;
+        // 허락 창에 대답이 없으면 이 줄에서 끝없이 기다릴 수 있다(기다리는 동안의 안내는 begin이 맡는다)
+        const s = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 },
         });
+        let c = null;
         try {
+          if (my !== gen) throw stale(); // 기다리는 사이 다시 시도했거나 화면을 나갔다: 이 마이크는 쓰지 않는다
           const AC = window.AudioContext || window.webkitAudioContext;
-          ctx = new AC();
-          if (ctx.state === 'suspended') await ctx.resume();
-          const src = ctx.createMediaStreamSource(stream);
-          const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; // 낮은 웅웅거림 제거
-          const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
-          const an = ctx.createAnalyser(); an.fftSize = 1024;
-          buf = new Float32Array(an.fftSize);
+          c = new AC();
+          if (c.state === 'suspended') await c.resume();
+          if (my !== gen) throw stale();
+          const src = c.createMediaStreamSource(s);
+          const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 180; // 낮은 웅웅거림 제거
+          const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5000;
+          const an = c.createAnalyser(); an.fftSize = 1024;
           src.connect(hp); hp.connect(lp); lp.connect(an); // 스피커로는 연결하지 않음(하울링 방지)
-          analyser = an;
+          stream = s; ctx = c; buf = new Float32Array(an.fftSize); analyser = an;
         } catch (e) {
-          // 마이크는 얻었는데 소리 장치를 켜다 실패: 마이크를 쥔 채로 남지 않게 놓고 오류를 그대로 알린다
-          Mic.stop();
+          // 마이크는 얻었는데 쓰지 못하게 됐다(소리 장치 실패·늦게 도착): 마이크를 쥔 채로 남지 않게 놓고 오류를 그대로 알린다
+          s.getTracks().forEach((t) => t.stop());
+          if (c) c.close().catch(() => {});
           throw e;
         }
       },
@@ -161,6 +168,7 @@
         return 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-7);
       },
       stop() {
+        gen += 1;
         if (stream) stream.getTracks().forEach((t) => t.stop());
         if (ctx) ctx.close().catch(() => {});
         ctx = stream = analyser = null;
@@ -289,12 +297,12 @@
 
   /* ---------- 마이크가 안 될 때 안내 ---------- */
   // 앱(크롬이 띄운 화면)에서는 한 번 거부하면 다시 묻지 않는다. 그래서 폰 설정에서 켜는 길을 알려 준다.
+  const MIC_STEPS = '① 폰 설정 > 애플리케이션 > Chrome(또는 쓰는 브라우저) > 권한 > 마이크 허용\n② 크롬 설정 > 사이트 설정 > 마이크에서 이 주소 허용\n③ 돌아와서 다시 시도';
+  const MIC_WAIT_MS = 6000; // 마이크 요청에 이만큼 대답이 없으면(허락 창이 안 뜨는 폰) 설정 안내를 보여 준다
+  let micTry = 0;           // 화면 쪽 요청 번호: 다시 시도·체험·나가기를 하면 올라가서 옛 요청의 뒤처리를 막는다
   function micHelp(e) {
     const n = (e && e.name) || '';
-    if (n === 'NotAllowedError' || n === 'SecurityError') {
-      return ['마이크가 막혀 있어요',
-        '① 폰 설정 > 애플리케이션 > Chrome(또는 쓰는 브라우저) > 권한 > 마이크 허용\n② 크롬 설정 > 사이트 설정 > 마이크에서 이 주소 허용\n③ 돌아와서 다시 시도'];
-    }
+    if (n === 'NotAllowedError' || n === 'SecurityError') return ['마이크가 막혀 있어요', MIC_STEPS];
     if (n === 'NotReadableError' || n === 'AbortError') return ['다른 앱이 마이크를 쓰고 있어요', '통화·녹음 앱을 닫고 다시 시도해 주세요'];
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return ['마이크를 찾지 못했어요', '이어폰·블루투스 연결을 확인하고 다시 시도해 주세요'];
     return ['마이크를 켜지 못했어요', '다시 시도하거나 아래 체험을 눌러 보세요'];
@@ -428,7 +436,7 @@
   }
 
   function closeGame() {
-    cancelAnimationFrame(G.raf); Mic.stop(); stopPaced();
+    cancelAnimationFrame(G.raf); micTry += 1; Mic.stop(); stopPaced();
     G.state = 'idle'; G.pressed = false; G.demoN = 0;
     el.game.hidden = true; el.menu.hidden = false; renderBest(); setPill('off');
   }
@@ -437,20 +445,33 @@
     G.demo = demo; G.practice = practice; G.reps = []; G.rep = null; G.pos = [0, 0, 0]; G.ballPos = 0; G.fill = 0; G.cool = 0; G.graph = null; G.demoN = 0; renderDots();
     showGuide(false);
     el.start.disabled = true; el.demo.hidden = true;
+    const my = ++micTry;
     if (demo) {
+      Mic.stop(); // 마이크 대답을 기다리다 체험으로 넘어온 경우: 늦게 켜지는 마이크는 버린다
       setPill('demo'); G.calibrated = true; G.t = 0; G.state = 'ready';
       setMsg('준비', isGraph() ? '그래프를 길게 누르면 스— 소리를 내는 거예요' : '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
       return;
     }
+    // 허락 창이 안 뜨고 대답도 없는 폰이 있다: 기다리게만 두지 않고 설정 안내와 '다시 시도'를 보여 준다
+    const slow = setTimeout(() => {
+      if (my !== micTry) return;
+      el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
+      setMsg('허락 창이 안 보이나요?', MIC_STEPS, false, true);
+    }, MIC_WAIT_MS);
     try {
       setMsg('마이크 연결 중…', '허용을 눌러 주세요');
       await Mic.start();
     } catch (e) {
+      clearTimeout(slow);
+      if (my !== micTry || e.stale) return; // 다시 시도했거나 화면을 나간 뒤 도착한 옛 대답: 지금 화면을 건드리지 않는다
       setPill('off'); el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
       const [m, s] = micHelp(e);
       setMsg(m, s, false, true);
       return;
     }
+    clearTimeout(slow);
+    if (my !== micTry) return;
+    el.start.disabled = true; el.demo.hidden = true; // 안내가 떠 있던 중에 늦게 켜졌으면 안내를 거두고 그대로 진행
     G.micT = 0; G.micMax = -200;
     // 스— 길게 내쉬기는 크게/조용히 맞추기를 하지 않는다. 주변 소리만 1초 남짓 듣고 바로 시작한다
     setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = isGraph() ? 'settle' : 'calib-quiet';
