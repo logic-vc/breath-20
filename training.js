@@ -316,22 +316,60 @@
     p.innerHTML = Array.from({ length: goalNow() }, () => '<i></i>').join('');
   }
 
-  function setMsg(m, s = '', big = false, help = false) {
+  function setMsg(m, s = '', big = false, help = false, diag = '') {
     el.msg.textContent = m; el.sub.textContent = s; el.msg.classList.toggle('big', big); el.msg.classList.toggle('long', m.length > 11);
     el.sub.classList.toggle('help', help); // help: 여러 줄 안내(마이크가 안 될 때 푸는 순서)
+    if (diag) { // diag: 안내 맨 아래 작은 글씨(원인을 가리는 진단 정보)
+      const d = document.createElement('small'); d.className = 'diag'; d.textContent = diag; el.sub.appendChild(d);
+      micPerm(d);
+    }
   }
 
   /* ---------- 마이크가 안 될 때 안내 ---------- */
   // 앱(크롬이 띄운 화면)에서는 한 번 거부하면 다시 묻지 않는다. 그래서 폰 설정에서 켜는 길을 알려 준다.
-  const MIC_STEPS = '① 폰 설정 > 애플리케이션 > Chrome(또는 쓰는 브라우저) > 권한 > 마이크 허용\n② 크롬 설정 > 사이트 설정 > 마이크에서 이 주소 허용\n③ 돌아와서 다시 시도';
   const MIC_WAIT_MS = 6000; // 마이크 요청에 이만큼 대답이 없으면(허락 창이 안 뜨는 폰) 설정 안내를 보여 준다
   let micTry = 0;           // 화면 쪽 요청 번호: 다시 시도·체험·나가기를 하면 올라가서 옛 요청의 뒤처리를 막는다
+  const QUICK = "화면 위를 쓸어내려 '마이크 접근' 켜기";
+  const micEnv = () => {
+    const ua = navigator.userAgent || '';
+    const v = /SamsungBrowser\/(\d+)/.exec(ua), c = /Chrome\/(\d+)/.exec(ua);
+    let app = false;
+    try { app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; } catch (e) { /* noop */ }
+    return {
+      inApp: /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|DaumApps|Line\/|; wv\)/i.test(ua) || !navigator.mediaDevices, // 카톡·인스타 등의 안쪽 화면
+      app, // 홈 화면 아이콘·설치한 앱으로 연 화면(주소창 없음)
+      browser: v ? `Samsung ${v[1]}` : c ? `Chrome ${c[1]}` : '기타 브라우저',
+      addr: (location.host + location.pathname).replace(/\/(index\.html)?$/, ''),
+    };
+  };
+  // 권한이 막혔을 때 푸는 순서(갤럭시 기준). 허락 창이 안 뜨고 대답이 없을 때도 같은 순서를 보여 준다
+  function micSteps() {
+    const env = micEnv();
+    if (env.inApp) return `${navigator.mediaDevices ? '카톡·인스타 같은 앱 안에서 열린 화면이에요' : '이 브라우저 화면은 마이크를 지원하지 않아요'}\n① 오른쪽 위 ⋮ 메뉴에서 '다른 브라우저로 열기'\n② 또는 Chrome 주소창에 ${env.addr} 입력`;
+    return "① 폰 설정 > 애플리케이션 > Chrome(쓰는 브라우저) > 권한 > 마이크를 '앱 사용 중에만 허용'으로 ('항상 확인'이면 바꿔 주세요)\n"
+      + `② ${QUICK}\n`
+      + '③ 크롬 설정 > 사이트 설정 > 마이크에서 이 주소 허용\n'
+      + (env.app ? `④ 그래도 안 되면 Chrome 주소창에 ${env.addr} 을 직접 열어 보세요` : '④ 돌아와서 다시 시도');
+  }
   function micHelp(e) {
     const n = (e && e.name) || '';
-    if (n === 'NotAllowedError' || n === 'SecurityError') return ['마이크가 막혀 있어요', MIC_STEPS];
-    if (n === 'NotReadableError' || n === 'AbortError') return ['다른 앱이 마이크를 쓰고 있어요', '통화·녹음 앱을 닫고 다시 시도해 주세요'];
+    if (micEnv().inApp) return ['이 화면에서는 마이크를 쓸 수 없어요', micSteps()];
+    if (n === 'NotAllowedError' || n === 'SecurityError') return ['마이크가 막혀 있어요', micSteps()];
+    if (n === 'NotReadableError' || n === 'AbortError') return ['지금은 마이크를 쓸 수 없어요', `① 통화·녹음 앱을 닫아 주세요\n② ${QUICK}\n③ 다시 시도`];
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return ['마이크를 찾지 못했어요', '이어폰·블루투스 연결을 확인하고 다시 시도해 주세요'];
     return ['마이크를 켜지 못했어요', '다시 시도하거나 아래 체험을 눌러 보세요'];
+  }
+  // 진단 한 줄: 무엇이 실패했는지(오류 이름·브라우저가 준 설명) · 어떻게 열었는지 · 어느 브라우저인지. 캡처를 받으면 원인을 가릴 수 있다
+  function micDiag(e) {
+    const env = micEnv();
+    const what = typeof e === 'string' ? e : [(e && e.name) || '알 수 없는 오류', String((e && e.message) || '').slice(0, 48)].filter(Boolean).join(' / ');
+    return `진단: ${what} · ${env.inApp ? '앱 안쪽 화면' : env.app ? '앱 화면' : '브라우저 탭'} · ${env.browser}`;
+  }
+  // 브라우저에 저장된 마이크 허락 상태(granted·denied·prompt)를 진단 줄 끝에 덧붙인다. 읽기만 하고 판단에는 쓰지 않는다
+  function micPerm(node) {
+    try {
+      navigator.permissions.query({ name: 'microphone' }).then((p) => { node.textContent += ` · 권한 ${p.state}`; }).catch(() => {});
+    } catch (e) { /* 권한 조회를 지원하지 않는 브라우저 */ }
   }
   // 마이크가 켜진 뒤 2초 동안 들어온 값이 바닥(-130dB 아래 = 완전 무음)이면 폰이 마이크를 막고 있는 것으로 본다.
   // 조용한 방이라도 진짜 마이크는 이보다 훨씬 큰 잡음을 낸다. 판정 기준(맞추기·별)과는 상관없는 값이다.
@@ -340,7 +378,7 @@
     Mic.stop(); G.state = 'idle'; G.reps = []; G.rep = null; G.graph = null; setPill('off'); renderDots();
     idleScreen(); el.start.textContent = '다시 시도';
     setMsg('소리가 전혀 들어오지 않아요',
-      '① 화면 위를 쓸어내려 빠른 설정의 "마이크 접근"이 켜져 있는지 확인\n② 통화 중이거나 다른 앱이 마이크를 쓰고 있지 않은지 확인\n③ 다시 시도', false, true);
+      `① ${QUICK}\n② 통화 중이거나 다른 앱이 마이크를 쓰고 있지 않은지 확인\n③ 다시 시도`, false, true, micDiag('소리 없음(2초)'));
   }
   function setPill(mode) {
     el.pill.classList.toggle('live', mode === 'live'); el.pill.classList.toggle('demo', mode === 'demo');
@@ -515,7 +553,7 @@
     const slow = setTimeout(() => {
       if (my !== micTry) return;
       el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
-      setMsg('허락 창이 안 보이나요?', MIC_STEPS, false, true);
+      setMsg(micEnv().inApp ? '이 화면에서는 마이크를 쓸 수 없어요' : '허락 창이 안 보이나요?', micSteps(), false, true, micDiag('대답 없음(6초)'));
     }, MIC_WAIT_MS);
     try {
       setMsg('마이크 연결 중…', '허용을 눌러 주세요');
@@ -525,7 +563,7 @@
       if (my !== micTry || e.stale) return; // 다시 시도했거나 화면을 나간 뒤 도착한 옛 대답: 지금 화면을 건드리지 않는다
       setPill('off'); el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
       const [m, s] = micHelp(e);
-      setMsg(m, s, false, true);
+      setMsg(m, s, false, true, micDiag(e));
       return;
     }
     clearTimeout(slow);
