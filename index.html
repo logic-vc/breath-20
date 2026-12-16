@@ -240,8 +240,17 @@
 
       <div class="panel list">
         <div class="row">
-          <div class="row-text"><b>기록 내보내기</b><span>JSON 파일로 백업</span></div>
+          <div class="row-text"><b>기록 내보내기</b><span>훈련 최고 기록까지 파일로 백업</span></div>
           <button class="btn-ghost" id="exportBtn">내보내기</button>
+        </div>
+        <div class="row">
+          <div class="row-text"><b>기록 가져오기</b><span>내보낸 파일을 골라 합치기</span></div>
+          <button class="btn-ghost" id="importBtn">파일 고르기</button>
+          <input type="file" id="importFile" hidden>
+        </div>
+        <div class="row" id="moveRow" hidden>
+          <div class="row-text"><b>이전 앱 기록</b><span>업데이트 전에 쓰던 기록 옮기기</span></div>
+          <button class="btn-ghost" id="moveBtn">옮기기</button>
         </div>
         <div class="row">
           <div class="row-text"><b>기록 초기화</b><span>이 기기의 모든 훈련 기록 삭제</span></div>
@@ -252,7 +261,7 @@
       <div class="panel about">
         <p><b>안전 안내</b> 느린 호흡과 숨 멈춤은 사람에 따라 어지러움을 줄 수 있어요. 불편하면 즉시 멈추고 평소대로 숨 쉬세요. 숨결은 의료 기기가 아니에요.</p>
         <p><b>프라이버시</b> 계정·서버·추적이 없어요. 모든 기록은 이 기기에만 저장돼요. 훈련의 마이크 소리는 녹음하지 않고 기기 안에서만 분석해요.</p>
-<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.14.2</p>
+<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.15.0</p>
       </div>
     </section>
   </main>
@@ -314,6 +323,7 @@
     </ul>
     <p class="safety">어지러우면 바로 멈추고 평소대로 숨 쉬세요.</p>
     <button class="btn-primary" id="onboardDone">시작하기</button>
+    <button class="btn-text" id="onboardMove" hidden>전에 쓰던 기록 옮기기</button>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -322,5 +332,7 @@
   <script src="tide.js"></script>
   <script src="app.js"></script>
   <script src="training.js"></script>
+  <script src="transfer.js"></script>
+  <script src="transfer-ui.js"></script>
 </body>
 </html>

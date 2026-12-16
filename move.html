@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>숨결 기록 옮기기</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.6 -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif; color: #1B1F2A; background: #fff; word-break: keep-all; }
+    main { max-width: 440px; margin: 0 auto; padding: 40px 24px 48px; }
+    img { width: 56px; height: 56px; }
+    h1 { font-size: 26px; line-height: 1.35; letter-spacing: -0.03em; margin: 20px 0 8px; }
+    p { margin: 0 0 12px; color: rgba(27,31,42,.75); }
+    .box { margin: 20px 0; padding: 16px 18px; border-radius: 18px; background: #F3F6FB; font-weight: 700; }
+    button { display: block; width: 100%; min-height: 54px; margin-top: 12px; border: 0; border-radius: 99px; font: inherit; font-weight: 700; cursor: pointer; background: #1B1F2A; color: #fff; }
+    button.sub { background: #fff; color: #1B1F2A; border: 1.5px solid rgba(27,31,42,.18); }
+    .small { font-size: 14px; margin-top: 20px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="icons/mark.png" alt="">
+  <h1 id="title">쓰던 기록을<br>새 앱으로 옮겨요</h1>
+  <p id="lead">이 브라우저에 있는 숨결 기록을 찾았어요. 기록은 이 폰 안에서만 옮겨지고 서버로 보내지 않아요.</p>
+  <div class="box" id="found" role="status"></div>
+  <button id="send">새 앱으로 보내기</button>
+  <button id="save" class="sub">파일로 저장하기</button>
+  <button id="copy" class="sub" hidden>이 주소 복사하기</button>
+  <p class="small" id="hint">보내기를 눌러도 새 앱이 안 열리면 파일로 저장한 뒤, 새 앱의 설정 &gt; 기록 가져오기에서 그 파일을 골라 주세요.</p>
+</main>
+<script src="transfer.js"></script>
+<script>
+(() => {
+  'use strict';
+  const T = window.SumgyeolTransfer, $ = (id) => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  // 보낼 수 있는 앱은 이 둘뿐이다(정식 앱, 나란히 설치하는 시험용 앱)
+  const PKG = q.get('a') === 'test' ? 'com.vocallogic.sumgyeol.test' : 'com.vocallogic.sumgyeol';
+  const token = /^[a-f0-9]{32}$/.test(q.get('n') || '') ? q.get('n') : ''; // 새 앱이 만든 일회용 번호. 이 번호가 맞아야 앱이 받는다
+  const data = T.collect();
+  let sum;
+  try { sum = T.summary(T.parse(JSON.stringify(data))); } catch (e) { sum = { days: 0, games: 0, empty: true }; }
+
+  if (sum.empty) {
+    $('title').textContent = '이 브라우저에는 숨결 기록이 없어요';
+    $('lead').textContent = '전에 다른 브라우저(Chrome 또는 삼성 인터넷)로 숨결을 썼을 수 있어요. 아래 주소를 복사해 그 브라우저에서 열어 주세요.';
+    $('found').hidden = $('send').hidden = $('save').hidden = $('hint').hidden = true;
+    $('copy').hidden = false;
+  } else {
+    $('found').textContent = [sum.days ? `호흡 기록 ${sum.days}일` : '', sum.games ? `훈련 기록 ${sum.games}가지` : ''].filter(Boolean).join(' · ');
+  }
+  const code = sum.empty ? '' : T.encode(JSON.stringify(data));
+  if (!sum.empty && (!token || code.length > 400000)) { // 새 앱에서 연 것이 아니거나 주소로 넘기기엔 큰 기록
+    $('send').hidden = true; $('save').classList.remove('sub');
+    $('hint').textContent = '저장한 파일을 새 앱의 설정 > 기록 가져오기에서 골라 주세요.';
+  }
+  $('send').addEventListener('click', () => {
+    location.href = `intent://import?n=${token}&d=${code}#Intent;scheme=${PKG};package=${PKG};end`;
+  });
+  $('save').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+    a.download = 'sumgyeol-' + new Date().toISOString().slice(0, 10) + '.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    $('save').textContent = '저장했어요 (내 파일 > 다운로드)';
+  });
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(location.href); $('copy').textContent = '복사했어요'; }
+    catch (e) { window.prompt('이 주소를 길게 눌러 복사하세요', location.href); }
+  });
+})();
+</script>
+</body>
+</html>

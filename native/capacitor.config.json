@@ -1,0 +1,8 @@
+{
+  "appId": "com.vocallogic.sumgyeol",
+  "appName": "숨결",
+  "webDir": "www",
+  "backgroundColor": "#FFFFFF",
+  "android": { "allowMixedContent": false },
+  "plugins": { "CapacitorHttp": { "enabled": false } }
+}

@@ -335,6 +335,7 @@
     const v = /SamsungBrowser\/(\d+)/.exec(ua), c = /Chrome\/(\d+)/.exec(ua);
     let app = false;
     try { app = matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches; } catch (e) { /* noop */ }
+    if (window.SUMGYEOL_APP) return { native: true, inApp: false, app: true, browser: `WebView ${c ? c[1] : '?'}`, addr: '' }; // 설치한 앱(Capacitor)
     return {
       inApp: /KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|NAVER\(inapp|DaumApps|Line\/|; wv\)/i.test(ua) || !navigator.mediaDevices, // 카톡·인스타 등의 안쪽 화면
       app, // 홈 화면 아이콘·설치한 앱으로 연 화면(주소창 없음)
@@ -345,6 +346,7 @@
   // 권한이 막혔을 때 푸는 순서(갤럭시 기준). 허락 창이 안 뜨고 대답이 없을 때도 같은 순서를 보여 준다
   function micSteps() {
     const env = micEnv();
+    if (env.native) return `① 폰 설정 > 애플리케이션 > 숨결 > 권한 > 마이크를 '앱 사용 중에만 허용'으로\n② ${QUICK}\n③ 돌아와서 다시 시도`;
     if (env.inApp) return `${navigator.mediaDevices ? '카톡·인스타 같은 앱 안에서 열린 화면이에요' : '이 브라우저 화면은 마이크를 지원하지 않아요'}\n① 오른쪽 위 ⋮ 메뉴에서 '다른 브라우저로 열기'\n② 또는 Chrome 주소창에 ${env.addr} 입력`;
     return "① 폰 설정 > 애플리케이션 > Chrome(쓰는 브라우저) > 권한 > 마이크를 '앱 사용 중에만 허용'으로 ('항상 확인'이면 바꿔 주세요)\n"
       + `② ${QUICK}\n`
@@ -363,7 +365,7 @@
   function micDiag(e) {
     const env = micEnv();
     const what = typeof e === 'string' ? e : [(e && e.name) || '알 수 없는 오류', String((e && e.message) || '').slice(0, 48)].filter(Boolean).join(' / ');
-    return `진단: ${what} · ${env.inApp ? '앱 안쪽 화면' : env.app ? '앱 화면' : '브라우저 탭'} · ${env.browser}`;
+    return `진단: ${what} · ${env.native ? '설치 앱' : env.inApp ? '앱 안쪽 화면' : env.app ? '앱 화면' : '브라우저 탭'} · ${env.browser}`;
   }
   // 브라우저에 저장된 마이크 허락 상태(granted·denied·prompt)를 진단 줄 끝에 덧붙인다. 읽기만 하고 판단에는 쓰지 않는다
   function micPerm(node) {

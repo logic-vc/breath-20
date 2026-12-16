@@ -856,15 +856,7 @@
     }
     if (!navigator.vibrate) $('#optHaptics').closest('.row').querySelector('span').textContent = '이 기기/브라우저는 진동을 지원하지 않아요';
 
-    $('#exportBtn').addEventListener('click', () => {
-      const blob = new Blob([JSON.stringify(store, null, 2)], { type: 'application/json' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `sumgyeol-${dateKey()}.json`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      toast('기록을 내보냈어요');
-    });
+    // 내보내기·가져오기는 transfer-ui.js 가 맡는다(훈련 최고 기록까지 함께 담는다)
 
     const reset = $('#resetBtn'); let armed = 0;
     reset.addEventListener('click', () => {
@@ -949,13 +941,13 @@
     if (!store.onboarded) setTimeout(showOnboarding, 500);
     save(); // v1 이전 데이터 영구화
 
-    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    if (!window.SUMGYEOL_APP && 'serviceWorker' in navigator && location.protocol.startsWith('http')) { // 앱은 파일이 안에 들어 있어 필요 없다
       window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
     }
   }
 
   // 검증/디버그용 훅 (UI에는 노출되지 않음)
-  window.__sumgyeol = { S, store, Records, setRhythm, begin, stop, togglePause, renderJourney };
+  window.__sumgyeol = { S, store, Records, setRhythm, begin, stop, togglePause, renderJourney, toast, Sheets, showView };
 
   init();
 })();

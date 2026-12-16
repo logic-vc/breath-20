@@ -1,0 +1,12 @@
+node_modules/
+www/
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/
+android/app/src/main/assets/public/
+android/local.properties
+# 서명 키·비밀번호는 절대 커밋하지 않는다
+*.keystore
+*.jks
+*signing-key-info*

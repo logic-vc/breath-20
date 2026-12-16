@@ -1,0 +1,23 @@
+{
+  "name": "sumgyeol-app",
+  "private": true,
+  "version": "1.1.0",
+  "description": "숨결 안드로이드 앱 껍데기(Capacitor). 화면 파일은 저장소 맨 위의 웹 파일을 그대로 복사해 쓴다",
+  "type": "module",
+  "scripts": {
+    "www": "node build-www.mjs",
+    "sync": "node build-www.mjs && cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.1",
+    "@capacitor/app": "8.1.2",
+    "@capacitor/core": "8.7.1",
+    "@capacitor/filesystem": "8.1.6",
+    "@capacitor/preferences": "8.0.1",
+    "@capacitor/share": "8.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.1",
+    "esbuild": "0.28.2"
+  }
+}
