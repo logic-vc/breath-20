@@ -12,7 +12,6 @@
    흐름: 방법 안내(그림 3줄) → 마이크 맞추기 → 연습 1회 → 본 훈련 5회
    - 소리는 기기 안에서만 분석. 녹음/저장/전송 없음.
    - 실제 호흡량(mL)이 아니라, 숨소리 크기로 본 '상대적 세기'.
-   - 마이크 없이도 체험 가능(화면을 길게 눌러 불기).
    ========================================================================== */
 (() => {
   'use strict';
@@ -204,7 +203,7 @@
   const el = {
     menu: $('#trainMenu'), game: $('#trainGame'), area: $('#tubeArea'), title: $('#gameTitle'),
     msg: $('#gameMsg'), sub: $('#gameSub'), dots: $('#repDots'), start: $('#gameStart'),
-    demo: $('#demoToggle'), meter: $('#meterFill'), pill: $('#micPill'), pillText: $('#micPillText'),
+    meter: $('#meterFill'), pill: $('#micPill'), pillText: $('#micPillText'),
     back: $('#gameBack'), bestBalls: $('#bestBalls'), bestSteady: $('#bestSteady'), bestSplit: $('#bestSplit'),
     guide: $('#gameGuide'), play: $('#gamePlay'), help: $('#gameHelp'),
     bestHiss: $('#bestHiss'), bestPulse: $('#bestPulse'), bestRecord: $('#bestRecord'), recPanel: $('#recPanel'),
@@ -214,9 +213,9 @@
 
   /* ---------- 상태 ---------- */
   const G = {
-    game: null, state: 'idle', demo: false, t: 0,
+    game: null, state: 'idle', t: 0,
     dbS: -100, floor: -70, peak: -20, samples: [], calibrated: false,
-    n: 0, demoN: 0, pressed: false,
+    n: 0,
     pos: [0, 0, 0], ballPos: 0, fill: 0,
     reps: [], rep: null, lowT: 0, highT: 0, cool: 0,
     practice: false, afterCool: null, pkey: '',
@@ -328,7 +327,7 @@
   /* ---------- 마이크가 안 될 때 안내 ---------- */
   // 앱(크롬이 띄운 화면)에서는 한 번 거부하면 다시 묻지 않는다. 그래서 폰 설정에서 켜는 길을 알려 준다.
   const MIC_WAIT_MS = 6000; // 마이크 요청에 이만큼 대답이 없으면(허락 창이 안 뜨는 폰) 설정 안내를 보여 준다
-  let micTry = 0;           // 화면 쪽 요청 번호: 다시 시도·체험·나가기를 하면 올라가서 옛 요청의 뒤처리를 막는다
+  let micTry = 0;           // 화면 쪽 요청 번호: 다시 시도·나가기를 하면 올라가서 옛 요청의 뒤처리를 막는다
   const QUICK = "화면 위를 쓸어내려 '마이크 접근' 켜기";
   const micEnv = () => {
     const ua = navigator.userAgent || '';
@@ -359,7 +358,7 @@
     if (n === 'NotAllowedError' || n === 'SecurityError') return ['마이크가 막혀 있어요', micSteps()];
     if (n === 'NotReadableError' || n === 'AbortError') return ['지금은 마이크를 쓸 수 없어요', `① 통화·녹음 앱을 닫아 주세요\n② ${QUICK}\n③ 다시 시도`];
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return ['마이크를 찾지 못했어요', '이어폰·블루투스 연결을 확인하고 다시 시도해 주세요'];
-    return ['마이크를 켜지 못했어요', '다시 시도하거나 아래 체험을 눌러 보세요'];
+    return ['마이크를 켜지 못했어요', `${QUICK}\n그다음 다시 시도해 주세요`];
   }
   // 진단 한 줄: 무엇이 실패했는지(오류 이름·브라우저가 준 설명) · 어떻게 열었는지 · 어느 브라우저인지. 캡처를 받으면 원인을 가릴 수 있다
   function micDiag(e) {
@@ -383,8 +382,8 @@
       `① ${QUICK}\n② 통화 중이거나 다른 앱이 마이크를 쓰고 있지 않은지 확인\n③ 다시 시도`, false, true, micDiag('소리 없음(2초)'));
   }
   function setPill(mode) {
-    el.pill.classList.toggle('live', mode === 'live'); el.pill.classList.toggle('demo', mode === 'demo');
-    el.pillText.textContent = mode === 'live' ? '마이크 켜짐' : mode === 'demo' ? '체험' : '대기';
+    el.pill.classList.toggle('live', mode === 'live');
+    el.pillText.textContent = mode === 'live' ? '마이크 켜짐' : '대기';
   }
   function renderDots() {
     const d = el.dots.children;
@@ -411,7 +410,7 @@
       + `<div class="card"><p class="k">${o.k}</p><p class="v">${o.v}<small>${o.unit || ''}</small></p>${bars}`
       + `<div class="rstat">${o.stats.map(([v, lb]) => `<div><b>${v}</b>${lb}</div>`).join('')}</div></div>`;
     el.guide.hidden = true; el.play.hidden = true; el.result.hidden = false; el.back2.hidden = false; el.game.classList.add('show-result');
-    el.start.textContent = '한 번 더'; el.start.disabled = false; el.demo.hidden = true;
+    el.start.textContent = '한 번 더'; el.start.disabled = false;
     Sfx.done(good);
   }
 
@@ -421,7 +420,7 @@
     if (on) {
       el.guide.innerHTML = GUIDES[G.game].map((s, i) =>
         `<div class="g-row"><span class="g-num">${i + 1}</span>${s.art}<p>${s.text}</p></div>`).join('');
-      el.start.textContent = isPaced() || G.game === 'record' ? '시작' : '연습 1회 해보기'; el.start.disabled = false; el.demo.hidden = false;
+      el.start.textContent = isPaced() || G.game === 'record' ? '시작' : '연습 1회 해보기'; el.start.disabled = false;
     }
   }
   const IDLE = {
@@ -435,7 +434,7 @@
   function idleScreen() {
     showGuide(false);
     setMsg(IDLE[G.game], `${repsN()}회`);
-    el.start.textContent = '시작'; el.start.disabled = false; el.demo.hidden = false;
+    el.start.textContent = '시작'; el.start.disabled = false;
     renderRecPanel();
   }
 
@@ -524,7 +523,7 @@
   }
 
   function openGame(game) {
-    G.game = game; G.demo = false; G.state = 'idle'; G.reps = []; G.rep = null; G.calibrated = false; G.practice = false; G.fill = 0;
+    G.game = game; G.state = 'idle'; G.reps = []; G.rep = null; G.calibrated = false; G.practice = false; G.fill = 0;
     el.menu.hidden = true; el.game.hidden = false; el.view.classList.add('in-game');
     el.game.dataset.game = game; el.game.dataset.tone = isExhale() ? 'warm' : 'cool';
     el.title.textContent = GAMES[game].title;
@@ -536,25 +535,19 @@
 
   function closeGame() {
     cancelAnimationFrame(G.raf); micTry += 1; Mic.stop(); stopPaced();
-    G.state = 'idle'; G.pressed = false; G.demoN = 0;
+    G.state = 'idle';
     el.game.hidden = true; el.menu.hidden = false; el.view.classList.remove('in-game'); hideResult(); renderBest(); setPill('off');
   }
 
-  async function begin(demo, practice) {
-    G.demo = demo; G.practice = practice; G.reps = []; G.rep = null; G.pos = [0, 0, 0]; G.ballPos = 0; G.fill = 0; G.cool = 0; G.graph = null; G.demoN = 0; renderDots();
+  async function begin(practice) {
+    G.practice = practice; G.reps = []; G.rep = null; G.pos = [0, 0, 0]; G.ballPos = 0; G.fill = 0; G.cool = 0; G.graph = null; renderDots();
     showGuide(false);
-    el.start.disabled = true; el.demo.hidden = true;
+    el.start.disabled = true;
     const my = ++micTry;
-    if (demo) {
-      Mic.stop(); // 마이크 대답을 기다리다 체험으로 넘어온 경우: 늦게 켜지는 마이크는 버린다
-      setPill('demo'); G.calibrated = true; G.t = 0; G.state = 'ready';
-      setMsg('준비', isGraph() ? '그래프를 길게 누르면 스— 소리를 내는 거예요' : '공 있는 곳을 길게 누르면 숨을 마시는 거예요');
-      return;
-    }
     // 허락 창이 안 뜨고 대답도 없는 폰이 있다: 기다리게만 두지 않고 설정 안내와 '다시 시도'를 보여 준다
     const slow = setTimeout(() => {
       if (my !== micTry) return;
-      el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
+      el.start.disabled = false; el.start.textContent = '다시 시도';
       setMsg(micEnv().inApp ? '이 화면에서는 마이크를 쓸 수 없어요' : '허락 창이 안 보이나요?', micSteps(), false, true, micDiag('대답 없음(6초)'));
     }, MIC_WAIT_MS);
     try {
@@ -563,14 +556,14 @@
     } catch (e) {
       clearTimeout(slow);
       if (my !== micTry || e.stale) return; // 다시 시도했거나 화면을 나간 뒤 도착한 옛 대답: 지금 화면을 건드리지 않는다
-      setPill('off'); el.start.disabled = false; el.demo.hidden = false; el.start.textContent = '다시 시도';
+      setPill('off'); el.start.disabled = false; el.start.textContent = '다시 시도';
       const [m, s] = micHelp(e);
       setMsg(m, s, false, true, micDiag(e));
       return;
     }
     clearTimeout(slow);
     if (my !== micTry) return;
-    el.start.disabled = true; el.demo.hidden = true; // 안내가 떠 있던 중에 늦게 켜졌으면 안내를 거두고 그대로 진행
+    el.start.disabled = true; // 안내가 떠 있던 중에 늦게 켜졌으면 안내를 거두고 그대로 진행
     G.micT = 0; G.micMax = -200;
     // 스— 길게 내쉬기는 크게/조용히 맞추기를 하지 않는다. 주변 소리만 1초 남짓 듣고 바로 시작한다
     setPill('live'); G.samples = []; G.dbS = -100; G.t = 0; G.state = isGraph() ? 'settle' : 'calib-quiet';
@@ -826,14 +819,7 @@
 
     // 1) 입력 → 정규화 세기 n (0..1)
     let rawN = 0;
-    if (G.demo) {
-      // 누를수록 서서히 차오름. 끊어 내쉬기는 톡톡 눌러야 해서 빠르게, 스—는 초록 칸 근처까지만.
-      const top = isGraph() ? 0.58 : 1, rate = G.game === 'pulse' ? 16 : G.pressed ? (isExhale() || isGraph() ? 5 : 1.8) : 5;
-      G.demoN += ((G.pressed ? top : 0) - G.demoN) * (1 - Math.exp(-dt * rate));
-      rawN = G.demoN;
-      // 체험: 누르는 동안 살짝 흔들리는 가짜 소리 크기를 그래프에 그린다
-      if (isGraph()) G.dbG = -56 + G.demoN * 52 + Math.sin(now / 230) * 1.6 + Math.sin(now / 1700) * 3.2;
-    } else if (Mic.active()) {
+    if (Mic.active()) {
       const db = Mic.read();
       if (G.micT < SILENT_SECS) {
         G.micT += dt; G.micMax = Math.max(G.micMax, db);
@@ -885,7 +871,7 @@
       if (G.t >= 4) {
         if (G.peak - G.floor < 10) {
           Mic.stop(); setPill('off'); G.state = 'idle';
-          el.start.textContent = '다시 맞추기'; el.start.disabled = false; el.demo.hidden = false;
+          el.start.textContent = '다시 맞추기'; el.start.disabled = false;
           setMsg('소리가 너무 작아요', '폰을 더 가까이, 입술을 좁혀 소리 나게');
         } else { G.calibrated = true; G.t = 0; G.state = 'ready'; setMsg('좋아요', ''); }
       }
@@ -987,21 +973,16 @@
   });
   el.start.addEventListener('click', () => {
     if (G.state === 'play' || G.state === 'practice' || G.state === 'paced') {
-      Mic.stop(); stopPaced(); G.state = 'idle'; G.demo = false; G.pressed = false; setPill('off'); G.reps = []; G.rep = null; renderDots();
+      Mic.stop(); stopPaced(); G.state = 'idle'; setPill('off'); G.reps = []; G.rep = null; renderDots();
       idleScreen(); setMsg('멈췄어요', '');
       return;
     }
     if (isPaced()) { markSeen(); startPaced(); return; }
     const seen = guideOpen(), practice = seen && G.game !== 'record';
     if (seen) markSeen();
-    begin(el.game.classList.contains('show-result') && G.demo, practice); // 결과 화면의 '한 번 더'는 방금 한 방식(마이크/체험) 그대로
+    begin(practice);
   });
   el.back2.addEventListener('click', closeGame);
-  el.demo.addEventListener('click', () => {
-    const seen = guideOpen(), practice = seen && G.game !== 'record';
-    if (seen) markSeen();
-    begin(true, practice);
-  });
   el.recPanel.addEventListener('click', (e) => {
     const c = e.target.closest('.rec-chip');
     if (!c || (G.state !== 'idle' && G.state !== 'result')) return; // 재는 중에는 바꾸지 않는다
@@ -1013,14 +994,11 @@
     }
     G.kind = c.dataset.kind; renderRecPanel();
   });
-  const press = (v) => { G.pressed = v; };
-  el.area.addEventListener('pointerdown', (e) => { if (G.demo) { e.preventDefault(); press(true); } else tapPaced(); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.area.addEventListener(ev, () => press(false)));
+  el.area.addEventListener('pointerdown', tapPaced);
   document.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || el.game.hidden) return;
-    if (G.demo) { e.preventDefault(); press(true); } else if (G.wait) { e.preventDefault(); tapPaced(); }
+    if (G.wait) { e.preventDefault(); tapPaced(); }
   });
-  document.addEventListener('keyup', (e) => { if (e.code === 'Space') press(false); });
 
   // 다른 탭으로 나가거나 앱이 가려지면 마이크를 즉시 끈다
   document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => { if (t.dataset.view !== 'train' && !el.game.hidden) closeGame(); }));

@@ -306,7 +306,6 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .mic-pill { display: inline-flex; align-items: center; gap: 7px; padding: 8px 13px; border-radius: 999px; border: 1.5px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .mic-pill i { width: 9px; height: 9px; border-radius: 50%; background: rgba(27,31,42,.25); }
 .mic-pill.live i { background: #3BB273; box-shadow: 0 0 0 4px rgba(59,178,115,.2); }
-.mic-pill.demo i { background: var(--orange); }
 .game-panel { display: grid; gap: 14px; justify-items: center; text-align: center; }
 .game-title { font-size: 16px; font-weight: 700; }
 .tube-area { --H: 260px; display: flex; gap: 14px; justify-content: center; align-items: flex-end; height: var(--H); width: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: pointer; }
@@ -440,7 +439,7 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .summary-orb { width: 84px; height: 84px; border-radius: 0; background: url(icons/mark.png) center / contain no-repeat; box-shadow: none; }
 /* ---- 3번 나눠 마시고 내쉬기 (v2.9) ---- */
 .no-mic .mic-pill { visibility: hidden; }
-.no-mic .meter, .no-mic #demoToggle { display: none !important; }
+.no-mic .meter { display: none !important; }
 .tube-area.split { gap: 20px; align-items: center; cursor: default; }
 .lobe .cut { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed rgba(20,30,60,.28); z-index: 1; }
 .thirds { display: flex; flex-direction: column-reverse; gap: 6px; height: 190px; padding-top: 40px; box-sizing: border-box; }
