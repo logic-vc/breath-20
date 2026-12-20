@@ -1,6 +1,6 @@
 /* ==========================================================================
    숨결 앱(Capacitor) 전용 시작 코드. 웹에는 들어가지 않는다.
-   1) 앱 전용 저장소(Preferences)에 기록 사본을 두고, 웹 저장소가 비면 되살린다
+   1) 앱 전용 저장소(Preferences)에 기록 사본을 두고, 켤 때 더 새로운 쪽으로 맞춘다(backup.js)
    2) 화면 꺼짐 방지·뒤로 가기·파일 공유·이전 앱 기록 받기를 잇는다
    3) 준비가 끝나면 웹 화면 코드(app.js 등)를 차례로 불러온다
    ========================================================================== */
@@ -9,6 +9,7 @@ import { App } from '@capacitor/app';
 import { Preferences } from '@capacitor/preferences';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
+import { createBackup } from './backup.js';
 
 const Device = registerPlugin('SumgyeolDevice');
 const KEYS = ['sumgyeol.v1', 'sumgyeol.train.v1', 'sumgyeol.tip.n'];
@@ -17,27 +18,7 @@ const TOKEN_MS = 30 * 60 * 1000;
 const MOVE_URL = __MOVE_URL__;
 
 /* ---------- 기록 사본 ---------- */
-let queue = Promise.resolve();
-const later = (job) => { queue = queue.then(job).catch((e) => console.warn('기록 사본 저장 실패', e)); return queue; };
-async function restore() {
-  for (const key of KEYS) {
-    const { value } = await Preferences.get({ key });
-    const here = localStorage.getItem(key);
-    if (here == null && value != null) localStorage.setItem(key, value);
-    else if (here != null && here !== value) await Preferences.set({ key, value: here });
-  }
-}
-function mirror() {
-  const set = Storage.prototype.setItem, del = Storage.prototype.removeItem;
-  Storage.prototype.setItem = function (key, value) {
-    set.call(this, key, value);
-    if (this === localStorage && KEYS.includes(key)) later(() => Preferences.set({ key, value: String(value) }));
-  };
-  Storage.prototype.removeItem = function (key) {
-    del.call(this, key);
-    if (this === localStorage && KEYS.includes(key)) later(() => Preferences.remove({ key }));
-  };
-}
+const backup = createBackup(localStorage, Preferences, KEYS);
 
 /* ---------- 화면 꺼짐 방지: 웹 코드가 쓰는 navigator.wakeLock 모양 그대로 ---------- */
 let locks = 0;
@@ -102,12 +83,13 @@ function goBack() {
 const load = (src) => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error(src)); document.body.appendChild(el); });
 
 (async () => {
-  try { await Promise.race([restore(), new Promise((_, no) => setTimeout(() => no(new Error('시간 초과')), 3000))]); }
+  let expired = false;
+  try { await Promise.race([backup.restore(() => expired), new Promise((_, no) => setTimeout(() => { expired = true; no(new Error('시간 초과')); }, 3000))]); }
   catch (e) { console.warn('기록 사본을 읽지 못함', e); }
-  mirror();
+  backup.mirror();
   window.SUMGYEOL_APP = {
     saveFile, openMove,
-    flush: () => queue,
+    flush: backup.flush,
     onImport(fn) { onImport = fn; if (waiting != null) { const t = waiting; waiting = null; fn(t); } },
   };
   for (const src of ['tide.js', 'app.js', 'training.js', 'transfer.js', 'transfer-ui.js']) await load(src);

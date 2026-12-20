@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "www": "node build-www.mjs",
+    "test": "node --test src/backup.test.mjs",
     "sync": "node build-www.mjs && cap sync android"
   },
   "dependencies": {
