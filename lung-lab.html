@@ -15,7 +15,9 @@
   .ctl { display: grid; gap: 14px; }
   label { display: grid; gap: 8px; font-size: 15px; font-weight: 700; }
   input { width: 100%; height: 32px; accent-color: #2D6BE4; }
+  .btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   button { height: 52px; border: 0; border-radius: 16px; background: #1B1F2A; color: #fff; font: inherit; font-size: 16px; font-weight: 800; }
+  #ribs { background: #EEF4FE; color: #1F55BD; }
 </style>
 </head>
 <body>
@@ -24,20 +26,23 @@
   <div id="stage"></div>
   <div class="ctl">
     <label>직접 움직여 보기<input id="bar" type="range" min="0" max="100" value="0"></label>
-    <button id="auto" type="button">자동 호흡 멈추기</button>
+    <div class="btns"><button id="ribs" type="button">갈비뼈 끄기</button><button id="auto" type="button">자동 호흡 멈추기</button></div>
   </div>
 </main>
 <script src="lung3d.js"></script>
 <script>
   // 주소 뒤에 ?level=0~1 을 붙이면 그 상태로 멈춰서 보여 준다(캡처용)
-  const $ = (id) => document.getElementById(id), fixed = new URLSearchParams(location.search).get('level');
-  const model = Lung3D.create($('stage'), { still: fixed !== null });
+  const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search), fixed = query.get('level');
+  let ribs = query.get('ribs') !== '0';
+  const model = Lung3D.create($('stage'), { still: fixed !== null, ribs });
   if (!model) $('stage').textContent = '이 기기에서는 3D 화면을 쓸 수 없습니다.';
   let auto = fixed === null, start = performance.now();
   const ease = (t) => .5 - .5 * Math.cos(Math.PI * t), IN = 4, OUT = 6;
   const show = (v, word) => { $('pct').textContent = `${Math.round(v * 100)}%`; if (word) $('word').textContent = word; };
   if (fixed !== null) { model && model.setLevel(fixed, true); $('bar').value = fixed * 100; show(+fixed, +fixed > .5 ? '들이쉬기' : '내쉬기'); $('auto').textContent = '자동 호흡 시작'; }
   $('bar').oninput = () => { auto = false; $('auto').textContent = '자동 호흡 시작'; const v = $('bar').value / 100; model && model.setLevel(v); show(v, '직접 조절'); };
+  $('ribs').textContent = ribs ? '갈비뼈 끄기' : '갈비뼈 켜기';
+  $('ribs').onclick = () => { ribs = !ribs; model && model.setRibs(ribs); $('ribs').textContent = ribs ? '갈비뼈 끄기' : '갈비뼈 켜기'; };
   $('auto').onclick = () => { auto = !auto; start = performance.now(); $('auto').textContent = auto ? '자동 호흡 멈추기' : '자동 호흡 시작'; };
   (function loop(now) {
     requestAnimationFrame(loop);

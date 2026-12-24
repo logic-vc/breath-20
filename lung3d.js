@@ -8,15 +8,16 @@
 
   /* ---- 모양 (앞에서 본 외곽선, 위에서 시작해 안쪽 → 바닥 → 바깥쪽) ---- */
   const LEFT = {
-    ex: [[-.57, 1.4], [-.30, 1.25], [-.22, .9], [-.07, .5], [-.04, .1], [-.09, -.4], [-.25, -.66], [-.6, -.83], [-1.05, -1.15], [-1.35, -1.27], [-1.57, -1.05], [-1.65, -.45], [-1.57, .2], [-1.35, .8], [-1.0, 1.25]],
+    ex: [[-.68, 1.62], [-.38, 1.4], [-.27, .95], [-.12, .45], [-.07, 0], [-.1, -.45], [-.28, -.82], [-.7, -1.02], [-1.25, -1.5], [-1.68, -1.95], [-1.95, -1.85], [-2.06, -1.05], [-1.98, -.2], [-1.72, .6], [-1.28, 1.3]],
     inh: [[-.70, 1.69], [-.36, 1.45], [-.25, .9], [-.08, .3], [-.05, -.4], [-.10, -1.1], [-.30, -1.65], [-.8, -1.9], [-1.5, -2.2], [-1.95, -2.32], [-2.25, -2.0], [-2.33, -1.1], [-2.22, -.2], [-1.9, .6], [-1.4, 1.35]],
   };
   const RIGHT = {
-    ex: [[.57, 1.36], [.3, 1.2], [.2, .9], [.07, .6], [.05, .15], [.13, -.2], [.24, -.45], [.25, -.68], [.45, -.8], [.85, -1.05], [1.25, -1.29], [1.5, -1.15], [1.6, -.6], [1.5, .2], [1.25, .8], [.95, 1.2]],
+    ex: [[.68, 1.58], [.42, 1.35], [.3, .9], [.14, .5], [.1, .1], [.17, -.3], [.28, -.62], [.3, -.88], [.6, -.98], [1.15, -1.4], [1.65, -1.97], [1.95, -1.85], [2.07, -1.05], [1.97, -.1], [1.72, .6], [1.28, 1.25]],
     inh: [[.70, 1.65], [.40, 1.4], [.28, .9], [.10, .4], [.07, -.1], [.18, -.7], [.32, -1.1], [.31, -1.55], [.55, -1.82], [1.3, -2.12], [1.9, -2.33], [2.25, -2.05], [2.34, -1.1], [2.2, -.1], [1.9, .6], [1.4, 1.3]],
   };
+  // 폐 꼭대기와 횡격막 가장자리는 거의 고정하고 가운데 돔만 오르내린다(전체가 커졌다 작아지는 느낌을 막는다)
   // 횡격막 윗면: y = top - drop * (x / half)^2
-  const DOME = { ex: { top: -.74, drop: 1.0, half: 1.5, thick: .84, depth: .85 }, inh: { top: -1.97, drop: .72, half: 2.2, thick: .54, depth: 1.05 } };
+  const DOME = { ex: { top: -.92, drop: 1.8, half: 2.12, thick: .7, depth: 1.0 }, inh: { top: -1.97, drop: .8, half: 2.22, thick: .54, depth: 1.05 } };
 
   /* 닫힌 Catmull-Rom 곡선 위의 점 */
   function curve(pts, t) {
@@ -83,7 +84,7 @@
       }
       return { pos, nor: normals(pos, idx, [c[0], c[1], 0], seam) };
     };
-    return { a: pose(shape.ex, .72), b: pose(shape.inh, 1.0), idx };
+    return { a: pose(shape.ex, .86), b: pose(shape.inh, 1.0), idx };
   }
 
   /* 횡격막: 좌우로 길고 가운데가 솟은 매끈한 돔 */
@@ -95,8 +96,8 @@
       const pos = [];
       for (let j = 0; j <= R; j++) {
         const t = -Math.cos(Math.PI * j / R), end = Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(t), 10)));
-        const h = (.5 * d.thick * (1 - t * t) + .11) * end;
-        const mid = d.top - d.drop * t * t - (.5 * d.thick * (1 - t * t) + .11);
+        const pad = .11 * Math.hypot(1, 2 * d.drop * t / d.half), full = .5 * d.thick * (1 - t * t) + pad, h = full * end; // 비탈진 끝도 같은 두께로
+        const mid = d.top - d.drop * t * t - full;
         const z = d.depth * Math.sqrt(Math.max(0, 1 - .9 * t * t)) * end;
         for (let i = 0; i <= C; i++) { const a = 2 * Math.PI * (i % C) / C; pos.push(t * d.half, mid + h * Math.sin(a), z * Math.cos(a)); }
       }
@@ -153,6 +154,30 @@
     const p = { pos, nor };
     return { a: p, b: p, idx };
   }
+  /* 갈비뼈: 폐 뒤에서 옆으로 감싸 내려오는 매끈한 아치. 들숨에 살짝 들리며 벌어진다 */
+  function ribMesh() {
+    const RIBS = [[2.02, 1.3], [1.62, 1.86], [1.12, 2.24], [.56, 2.48], [-.04, 2.62], [-.66, 2.68], [-1.28, 2.66]], S = 30, C = 12, idx = [];
+    const pose = (open) => {
+      const pos = [], nor = [];
+      for (const [y, a] of RIBS) for (const sd of [-1, 1]) {
+        const at = (t) => { const f = .12 + 1.62 * t; return [sd * a * (1 + .045 * open) * Math.sin(f), y + .05 * open - (.92 - .16 * open) * Math.pow(t, 2.4), -1.25 * (1 + .05 * open) * Math.cos(f)]; };
+        for (let j = 0; j <= S; j++) {
+          const t = j / S, c = at(t), q = at(t + .01), T = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], l = Math.hypot(...T);
+          for (let k = 0; k < 3; k++) T[k] /= l;
+          const m = Math.hypot(T[0], T[2]), A = [T[2] / m, 0, -T[0] / m], B = [T[1] * A[2], T[2] * A[0] - T[0] * A[2], -T[1] * A[0]];
+          const e = Math.max(0, (t - .93) / .07), rad = .085 * Math.sqrt(Math.max(0, 1 - e * e));
+          for (let i = 0; i <= C; i++) {
+            const g = 2 * Math.PI * i / C, n = [0, 1, 2].map((k) => (A[k] * Math.cos(g) + B[k] * Math.sin(g)) * Math.sqrt(1 - e * e * .98) + T[k] * e);
+            for (let k = 0; k < 3; k++) { pos.push(c[k] + rad * (A[k] * Math.cos(g) + B[k] * Math.sin(g))); nor.push(n[k]); }
+          }
+        }
+      }
+      return { pos, nor };
+    };
+    const one = gridIndex(S, C), step = (S + 1) * (C + 1);
+    for (let q = 0; q < RIBS.length * 2; q++) for (const i of one) idx.push(i + q * step);
+    return { a: pose(0), b: pose(1), idx };
+  }
   function shadowMesh() {
     const p = { pos: [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], nor: [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1] };
     return { a: p, b: p, idx: [0, 1, 2, 2, 1, 3] };
@@ -169,7 +194,7 @@ void main() {
     float x = p.x / dome.z, f = dome.x - dome.y * x * x + .05, d = p.y - f;
     p.y = f + .5 * (d + sqrt(d * d + .006));
   }
-  if (kind > 2.5) { vQ = p.xy; p = vec3(p.x * dome.z * 1.12, dome.x - dome.y - .16 + p.y * .34, -.6); } else vQ = p1.xy;
+  if (kind > 2.5 && kind < 3.5) { vQ = p.xy; p = vec3(p.x * dome.z * 1.12, dome.x - dome.y - .16 + p.y * .34, -.6); } else vQ = p1.xy;
   vP = p;
   float c = cos(yaw), s = sin(yaw);
   p.xz = vec2(c * p.x + s * p.z, c * p.z - s * p.x);
@@ -188,7 +213,7 @@ uniform float kind; uniform vec4 dome;
 varying vec3 vP, vN; varying vec2 vQ;
 float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0., 1.)); }
 void main() {
-  if (kind > 2.5) { float a = exp(-3.6 * dot(vQ, vQ)) * .26 * smoothstep(1., .55, length(vQ)); gl_FragColor = vec4(vec3(.42, .27, .24) * a, a); return; }
+  if (kind > 2.5 && kind < 3.5) { float a = exp(-3.6 * dot(vQ, vQ)) * .26 * smoothstep(1., .55, length(vQ)); gl_FragColor = vec4(vec3(.42, .27, .24) * a, a); return; }
   vec3 n = normalize(vN);
   float ao = 1., x = vP.x / dome.z, floorY = dome.x - dome.y * x * x;
   if (kind < .5) {
@@ -209,6 +234,7 @@ void main() {
   vec3 lo, md, hi, ed;
   if (kind < .5)       { lo = vec3(.40, .52, .84); md = vec3(.55, .71, .95); hi = vec3(.69, .83, 1.); ed = vec3(.80, .70, .96); }
   else if (kind < 1.5) { lo = vec3(.74, .31, .13); md = vec3(.965, .50, .23); hi = vec3(1., .65, .40); ed = vec3(1., .62, .42); }
+  else if (kind > 3.5) { lo = vec3(.74, .76, .87); md = vec3(.89, .90, .96); hi = vec3(.97, .97, 1.); ed = vec3(.88, .87, .97); }
   else                 { lo = vec3(.56, .70, .87); md = vec3(.77, .87, .97); hi = vec3(.91, .96, 1.); ed = vec3(.85, .88, .98); }
   vec3 c = mix(lo, md, smoothstep(.05, .6, dif));
   c = mix(c, hi, smoothstep(.6, 1., dif) * .8);
@@ -228,7 +254,7 @@ void main() {
     const gl = cv.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'low-power' });
     if (!gl) return null;
     const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let prog, U, parts, raf = 0, dead = false, lost = false, target = 0, level = 0, last = 0, shown = '';
+    let ribs = opt.ribs !== false, prog, U, parts, raf = 0, dead = false, lost = false, target = 0, level = 0, last = 0, shown = '';
 
     function setup() {
       const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) || 'shader'); return s; };
@@ -239,7 +265,7 @@ void main() {
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'link');
       gl.useProgram(prog);
       U = {}; UNI.forEach((u) => { U[u] = gl.getUniformLocation(prog, u); });
-      meshes = meshes || [[3, shadowMesh()], [1, domeMesh()], [0, lungMesh(LEFT)], [0, lungMesh(RIGHT)], [2, pipeMesh()]];
+      meshes = meshes || [[3, shadowMesh()], [1, domeMesh()], [0, lungMesh(LEFT)], [0, lungMesh(RIGHT)], [2, pipeMesh()], [4, ribMesh()]];
       parts = meshes.map(([kind, m]) => {
         const buf = (type, data) => { const b = gl.createBuffer(); gl.bindBuffer(type, b); gl.bufferData(type, data, gl.STATIC_DRAW); return b; };
         return { kind, n: m.idx.length, at: [m.a.pos, m.a.nor, m.b.pos, m.b.nor].map((d) => buf(gl.ARRAY_BUFFER, new Float32Array(d))), ix: buf(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.idx)) };
@@ -253,15 +279,16 @@ void main() {
     function draw(yaw) {
       const dpr = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
       if (!w || !h) return;
-      const key = `${w},${h},${level.toFixed(4)},${yaw.toFixed(4)}`;
+      const key = `${w},${h},${level.toFixed(4)},${yaw.toFixed(4)},${ribs}`;
       if (key === shown) return; // 멈춰 있으면 다시 그리지 않는다
       shown = key;
       if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-      const k = Math.min(w / 2 / 2.66, h / 2 / 2.98), mix = (a) => DOME.ex[a] + (DOME.inh[a] - DOME.ex[a]) * level;
+      const k = Math.min(w / 2 / 3.0, h / 2 / 2.98), mix = (a) => DOME.ex[a] + (DOME.inh[a] - DOME.ex[a]) * level;
       gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform1f(U.lv, level); gl.uniform1f(U.yaw, yaw); gl.uniform2f(U.fit, 2 * k / w, 2 * k / h);
       gl.uniform4f(U.dome, mix('top'), mix('drop'), mix('half'), 0);
       for (const p of parts) {
+        if (p.kind === 4 && !ribs) continue;
         if (p.kind === 3) gl.disable(gl.DEPTH_TEST); else gl.enable(gl.DEPTH_TEST);
         gl.uniform1f(U.kind, p.kind);
         p.at.forEach((b, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 0, 0); });
@@ -285,6 +312,7 @@ void main() {
     return {
       canvas: cv,
       setLevel(v, now) { target = Math.min(1, Math.max(0, +v || 0)); if (now) level = target; },
+      setRibs(on) { ribs = !!on; },
       destroy() { dead = true; cancelAnimationFrame(raf); const x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); cv.remove(); },
     };
   }
