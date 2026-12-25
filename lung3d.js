@@ -155,15 +155,17 @@
     const p = { pos, nor };
     return { a: p, b: p, idx };
   }
-  /* 갈비뼈: 폐 뒤에서 옆으로 감싸 내려오는 매끈한 아치. 들숨에 살짝 들리며 벌어진다 */
+  /* 갈비뼈: 폐 바깥 가장자리에서 나와 옆으로 감싸 내려온다. 들숨에 살짝 들리며 벌어진다
+     폐 뒤쪽(가운데·꼭대기 위)은 만들지 않는다. 값은 [높이, 옆폭, 시작 x], 시작점은 늘 폐에 가려지는 자리 */
   function ribMesh() {
-    const RIBS = [[2.02, 1.3], [1.62, 1.86], [1.12, 2.24], [.56, 2.48], [-.04, 2.62], [-.66, 2.68], [-1.28, 2.66]], S = 30, C = 12, idx = [];
+    const RIBS = [[1.42, 1.86, .85], [1.0, 2.24, 1.0], [.5, 2.48, 1.1], [-.06, 2.62, 1.2], [-.66, 2.68, 1.3], [-1.28, 2.66, 1.55]], S = 30, C = 12, idx = [];
     const pose = (open) => {
       const pos = [], nor = [];
-      for (const [y, a] of RIBS) for (const sd of [-1, 1]) {
+      for (const [y, a, x0] of RIBS) for (const sd of [-1, 1]) {
+        const t0 = (Math.asin(x0 / a) - .12) / 1.62;
         const at = (t) => { const f = .12 + 1.62 * t; return [sd * a * (1 + .045 * open) * Math.sin(f), y + .05 * open - (.92 - .16 * open) * Math.pow(t, 2.4), -1.25 * (1 + .05 * open) * Math.cos(f)]; };
         for (let j = 0; j <= S; j++) {
-          const t = j / S, c = at(t), q = at(t + .01), T = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], l = Math.hypot(...T);
+          const t = t0 + (1 - t0) * j / S, c = at(t), q = at(t + .01), T = [q[0] - c[0], q[1] - c[1], q[2] - c[2]], l = Math.hypot(...T);
           for (let k = 0; k < 3; k++) T[k] /= l;
           const m = Math.hypot(T[0], T[2]), A = [T[2] / m, 0, -T[0] / m], B = [T[1] * A[2], T[2] * A[0] - T[0] * A[2], -T[1] * A[0]];
           const e = Math.max(0, (t - .93) / .07), rad = .085 * Math.sqrt(Math.max(0, 1 - e * e));
