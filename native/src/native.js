@@ -92,7 +92,7 @@ const load = (src) => new Promise((ok, no) => { const el = document.createElemen
     flush: backup.flush,
     onImport(fn) { onImport = fn; if (waiting != null) { const t = waiting; waiting = null; fn(t); } },
   };
-  for (const src of ['tide.js', 'app.js', 'training.js', 'transfer.js', 'transfer-ui.js']) await load(src);
+  for (const src of ['tide.js', 'app.js', 'lung3d.js', 'training.js', 'transfer.js', 'transfer-ui.js']) await load(src);
 
   const info = await App.getInfo();
   const ver = document.querySelector('.version');

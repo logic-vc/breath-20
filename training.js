@@ -50,6 +50,27 @@
     const o = rec.splitOpt || {};
     return { speed: SPEEDS[o.speed] ? o.speed : 'normal', tap: !!o.tap };
   };
+  /* 나눠 마시기 가운데 그림을 고르는 값 하나.
+     'ribs' = 3D 폐·횡격막 + 갈비뼈 / 'plain' = 갈비뼈 없이 / 'off' = 예전 캐릭터 그림
+     시험할 때는 주소 뒤에 ?lung=off 처럼 붙여 비교할 수 있다 */
+  const LUNG_VIEW = 'ribs';
+  const lungView = () => {
+    let q = null;
+    try { q = new URLSearchParams(location.search).get('lung'); } catch (e) { /* noop */ }
+    return ['ribs', 'plain', 'off'].includes(q) ? q : LUNG_VIEW;
+  };
+  let lung = null; // 지금 떠 있는 3D 모형
+  const dropLung = () => { if (lung) { lung.destroy(); lung = null; } };
+  // 고리 가운데에 3D 폐를 띄운다. 못 띄우면 캐릭터 그림이 그대로 남는다
+  function mountLung(stage) {
+    const view = lungView(), hero = stage.querySelector('.s-hero');
+    if (view === 'off' || !window.Lung3D) return;
+    const box = document.createElement('div'); box.className = 's-lung';
+    const back = () => { dropLung(); box.remove(); stage.classList.remove('has-lung'); el.area.classList.remove('has-lung'); };
+    lung = window.Lung3D.create(box, { ribs: view === 'ribs', onFail: back });
+    if (!lung) return;
+    hero.after(box); stage.classList.add('has-lung'); el.area.classList.add('has-lung');
+  }
   const isPaced = () => G.game === 'split';
   const isGraph = () => G.game === 'hiss' || G.game === 'steady'; // 선 그래프로 하는 훈련
   const isExhale = () => G.game === 'hiss' || G.game === 'pulse' || G.game === 'record';
@@ -264,6 +285,7 @@
   }
 
   function buildTubes() {
+    dropLung(); el.area.classList.remove('has-lung');
     el.area.innerHTML = '';
     el.area.classList.toggle('steady', false);
     el.area.classList.toggle('graph', isGraph());
@@ -281,6 +303,7 @@
         [0, 1, 2].map((i) => arc('seg', -78 + i * 120, 0)).join('')}${[0, 1].map((i) => arc('gap-f', 25 + i * 120, 0)).join('')
       }</g></svg><div class="s-hero">${MONG}</div><span class="num" style="left:84.7%;top:30%">1</span><span class="num" style="left:50%;top:90%">2</span><span class="num" style="left:15.3%;top:30%">3</span>`;
       el.area.appendChild(s);
+      mountLung(s);
     } else if (isGraph()) {
       const c = document.createElement('canvas'); c.className = 'hiss-graph';
       el.area.appendChild(c);
@@ -534,7 +557,7 @@
   }
 
   function closeGame() {
-    cancelAnimationFrame(G.raf); micTry += 1; Mic.stop(); stopPaced();
+    cancelAnimationFrame(G.raf); micTry += 1; Mic.stop(); stopPaced(); dropLung();
     G.state = 'idle';
     el.game.hidden = true; el.menu.hidden = false; el.view.classList.remove('in-game'); hideResult(); renderBest(); setPill('off');
   }
@@ -918,6 +941,7 @@
       // 고리 3조각과 멈춤 호 2개: 지금 조각이 시간에 맞춰 차오르고, 다음에 시작될 번호는 테두리로 미리 알려 준다
       const stg = el.area.querySelector('.stage');
       stg.style.setProperty('--fill', G.fill.toFixed(3));
+      if (lung) lung.setLevel(G.fill);
       stg.classList.toggle('full', G.fill > 0.985 && !G.out);
       stg.classList.toggle('out', G.out);
       stg.querySelector('.s-hero').classList.toggle('wow', G.fill > 0.985 && !G.out);

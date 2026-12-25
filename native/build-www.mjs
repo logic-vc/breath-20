@@ -10,7 +10,7 @@ const root = path.join(here, '..'), www = path.join(here, 'www');
 const MOVE_URL = process.env.SUMGYEOL_MOVE_URL || 'https://logic-vc.github.io/breath-20/move.html';
 
 rmSync(www, { recursive: true, force: true }); mkdirSync(www);
-for (const f of ['styles.css', 'tide.js', 'app.js', 'training.js', 'transfer.js', 'transfer-ui.js', 'icons', 'bgm']) cpSync(path.join(root, f), path.join(www, f), { recursive: true });
+for (const f of ['styles.css', 'tide.js', 'app.js', 'lung3d.js', 'training.js', 'transfer.js', 'transfer-ui.js', 'icons', 'bgm']) cpSync(path.join(root, f), path.join(www, f), { recursive: true });
 
 let html = readFileSync(path.join(root, 'index.html'), 'utf8');
 const scripts = /  <script src="tide\.js"><\/script>[\s\S]*?<script src="transfer-ui\.js"><\/script>/;

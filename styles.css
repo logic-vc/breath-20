@@ -629,6 +629,11 @@ input[type="range"]::-moz-range-thumb { width: 18px; height: 18px; border: 1.5px
 .stage.out { --body: #F8B596; }
 .stage.full { --body: #F97F34; }
 .stage .s-hero { position: absolute; left: 50%; top: 50%; width: 63%; height: 63%; margin: -31.5% 0 0 -31.5%; transform: scale(calc(.6 + var(--fill) * .4)); }
+/* 가운데에 3D 폐·횡격막을 띄울 때 (lung3d.js). 캐릭터는 지우지 않고 가려 둔다 */
+#trainGame .tube-area.split.has-lung { --s: clamp(236px, calc(100vh - 552px), 292px); --H: calc(var(--s) + 8px); } /* 화면이 낮으면 예전 크기까지 줄여 버튼을 가리지 않는다 */
+.stage.has-lung { width: var(--s); height: var(--s); }
+.stage.has-lung .s-hero { display: none; }
+.stage .s-lung { position: absolute; left: 50%; top: 50%; width: 67%; height: 67%; transform: translate(-50%, -50%); }
 .stage .num { position: absolute; width: 34px; height: 34px; margin: -17px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 800; background: #fff; color: #3F6FD0; box-shadow: 0 3px 0 rgba(27, 31, 42, .1); transition: background .15s, color .15s; }
 .stage .num.on { background: #3F6FD0; color: #fff; }
 .stage.out .num.on { background: #D9621C; }

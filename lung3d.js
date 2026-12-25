@@ -2,6 +2,7 @@
    - 날숨 모양과 들숨 모양을 만들어 두고 level(0~1)로 사이를 잇는다
    - 쓰는 법: const m = Lung3D.create(담을칸); m.setLevel(0.5); m.destroy();
    - WebGL을 못 쓰면 create 가 null 을 돌려준다 → 부르는 쪽에서 기존 그림을 쓴다
+   - 쓰던 중 그래픽이 끊겨 돌아오지 않으면 onFail 을 부른다. 갈비뼈는 ribs: false 로 끈다
    - 좌표: x 오른쪽, y 위, z 앞. 움직임 폭은 보기 좋게 정한 값이고 실제 측정값이 아니다 */
 (function () {
   'use strict';
@@ -305,7 +306,7 @@ void main() {
       if (Math.abs(target - level) < .0004) level = target;
       draw(reduce || opt.still ? 0 : Math.sin(now / 2600) * .16);
     }
-    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
+    cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; if (!dead && opt.onFail) setTimeout(() => { if (lost && !dead) opt.onFail(); }, 1500); });
     cv.addEventListener('webglcontextrestored', () => { try { setup(); lost = false; } catch (e) { /* 다음 복구를 기다린다 */ } });
     host.appendChild(cv);
     raf = requestAnimationFrame(tick);
