@@ -1,5 +1,5 @@
 /* 숨결 service worker — 오프라인 우선 앱 셸 캐시 */
-const CACHE = 'sumgyeol-v2.15.0';
+const CACHE = 'sumgyeol-v2.16.0';
 const ASSETS = [
   './', './index.html', './styles.css', './app.js', './tide.js', './privacy.html', './lung3d.js', './training.js', './transfer.js', './transfer-ui.js', './manifest.webmanifest',
   './icons/mark.png', './icons/favicon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png',
