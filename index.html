@@ -235,6 +235,19 @@
           <div class="row-text"><b>화면 켜 두기</b><span>훈련 중 화면이 꺼지지 않게</span></div>
           <input type="checkbox" class="switch" id="optWake" role="switch">
         </label>
+        <!-- 연습 알림: 안드로이드 앱에서만 보인다(native/src/reminder.js) -->
+        <label class="row" id="remindRow" hidden>
+          <div class="row-text"><b>연습 알림</b><span id="remindNote">하루 한 번, 연습한 날은 쉬어요</span></div>
+          <input type="checkbox" class="switch" id="optRemind" role="switch">
+        </label>
+        <label class="row" id="remindTimeRow" hidden>
+          <div class="row-text"><b>알림 시각</b><span>누르면 바꿀 수 있어요</span></div>
+          <input type="time" class="time-input" id="remindTime" aria-label="알림 시각">
+        </label>
+        <div class="row" id="remindBlockedRow" hidden>
+          <div class="row-text"><b>폰에서 알림이 꺼져 있어요</b><span>폰 설정에서 숨결 알림을 켜 주세요</span></div>
+          <button class="btn-ghost" id="remindOpen">설정 열기</button>
+        </div>
       </div>
 
       <div class="panel list">
@@ -260,7 +273,7 @@
       <div class="panel about">
         <p><b>안전 안내</b> 느린 호흡과 숨 멈춤은 사람에 따라 어지러움을 줄 수 있어요. 불편하면 즉시 멈추고 평소대로 숨 쉬세요. 숨결은 의료 기기가 아니에요.</p>
         <p><b>프라이버시</b> 계정·서버·추적이 없어요. 모든 기록은 이 기기에만 저장돼요. 훈련의 마이크 소리는 녹음하지 않고 기기 안에서만 분석해요.</p>
-<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.16.0</p>
+<p class="version"><a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a> · 숨결 v2.17.0</p>
       </div>
     </section>
   </main>

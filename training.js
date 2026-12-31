@@ -23,6 +23,7 @@
   let rec = {};
   try { rec = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { rec = {}; }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(rec)); } catch (e) { /* noop */ } };
+  const trained = () => { if (window.SUMGYEOL_APP) window.SUMGYEOL_APP.practiced(); }; // 앱: 훈련을 끝낸 날도 연습 알림을 쉰다
 
   const REPS = 5;
   const GAMES = {
@@ -502,7 +503,7 @@
       G.reps.push({ star: false }); G.pkey = ''; G.L = 0; G.fill = 0; G.out = false; renderDots();
       if (G.reps.length >= REPS) {
         G.state = 'result'; stopPaced();
-        rec.split = { plays: ((rec.split && rec.split.plays) || 0) + 1 }; persist();
+        rec.split = { plays: ((rec.split && rec.split.plays) || 0) + 1 }; persist(); trained();
         if (navigator.vibrate) navigator.vibrate([40, 60, 40]);
         setMsg(`${REPS}회 완료`, '');
         renderRecPanel();
@@ -752,7 +753,7 @@
           stats: [[`${bestZone.toFixed(1)}초`, '초록 길 안 최장'], [`${rec.steady.bestPct}%`, '내 최고 일정도']] }
         : { k: '별', v: stars, unit: ` / ${REPS}`, ribbon: '', stats: [[`${bestZone.toFixed(1)}초`, '초록 길 안 최장'], [`${rec.steady.bestStars}개`, '내 최고 별']] };
     }
-    persist(); Mic.stop(); setPill('off');
+    persist(); trained(); Mic.stop(); setPill('off');
     if (R.stars === undefined) R.stars = stars;
     showResult(R);
   }

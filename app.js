@@ -145,6 +145,7 @@
       day.sessions = day.sessions || [];
       day.sessions.push(session);
       save();
+      if (window.SUMGYEOL_APP) window.SUMGYEOL_APP.practiced(); // 앱: 오늘은 연습 알림을 쉰다
       return session;
     },
   };

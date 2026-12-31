@@ -10,6 +10,7 @@ import { Preferences } from '@capacitor/preferences';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { createBackup } from './backup.js';
+import { initReminder, practiced } from './reminder.js';
 
 const Device = registerPlugin('SumgyeolDevice');
 const KEYS = ['sumgyeol.v1', 'sumgyeol.train.v1', 'sumgyeol.tip.n'];
@@ -88,11 +89,15 @@ const load = (src) => new Promise((ok, no) => { const el = document.createElemen
   catch (e) { console.warn('기록 사본을 읽지 못함', e); }
   backup.mirror();
   window.SUMGYEOL_APP = {
-    saveFile, openMove,
+    saveFile, openMove, practiced,
     flush: backup.flush,
     onImport(fn) { onImport = fn; if (waiting != null) { const t = waiting; waiting = null; fn(t); } },
   };
   for (const src of ['tide.js', 'app.js', 'lung3d.js', 'training.js', 'transfer.js', 'transfer-ui.js']) await load(src);
+
+  // 알림: 준비가 안 되더라도 나머지 화면은 그대로 쓴다. 오늘 연습한 기록이 이미 있으면(업데이트 첫날 등) 오늘은 쉰다
+  try { await initReminder(window.__sumgyeol.toast); if (window.__sumgyeol.Records.todayCount() > 0) practiced(); }
+  catch (e) { console.warn('연습 알림을 준비하지 못함', e); }
 
   const info = await App.getInfo();
   const ver = document.querySelector('.version');
